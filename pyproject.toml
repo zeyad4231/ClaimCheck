@@ -1,0 +1,28 @@
+[project]
+name = "claimcheck"
+version = "0.1.1"
+description = "Verify a coding agent's claims against the session transcript and git diff."
+readme = "README.md"
+authors = [
+    { name = "zeyad4231", email = "zeyadhelmi5@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+claimcheck = "claimcheck.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.12.15,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

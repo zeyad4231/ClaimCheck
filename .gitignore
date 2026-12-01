@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments
+.venv/
+
+# Tool caches
+.ruff_cache/
+.pytest_cache/
+
+# ClaimCheck output (receipts)
+.claimcheck/
+
+# Secrets
+.env
