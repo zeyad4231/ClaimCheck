@@ -18,6 +18,7 @@ class FileChange(BaseModel):
 class Changes(BaseModel):
     is_git_repo: bool
     has_commits: bool
+    root: str | None = None  # repo top-level; file paths are relative to it
     warnings: list[str] = []
     files: list[FileChange] = []
 
@@ -43,6 +44,15 @@ class Turn(BaseModel):
     files_written: list[str] = []
     files_read: list[str] = []
     final_message: str | None = None  # None = interrupted or no end_turn text
+
+
+class Finding(BaseModel):
+    check: str
+    severity: Literal["error", "warning", "info"]
+    file: str | None = None
+    line: int | None = None
+    message: str
+    evidence: str = ""
 
 
 class TestRun(BaseModel):

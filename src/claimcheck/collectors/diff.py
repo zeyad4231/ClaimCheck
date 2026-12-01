@@ -37,7 +37,8 @@ def collect_changes(repo_path: str | Path) -> Changes:
     has_commits = _git(repo, "rev-parse", "--verify", "-q", "HEAD")[0] == 0
     # No commits: diff against the empty tree (hash-object gives the right hash for SHA-1 or SHA-256 repos).
     base = "HEAD" if has_commits else _git(repo, "hash-object", "-t", "tree", "--stdin")[1].strip()
-    changes = Changes(is_git_repo=True, has_commits=has_commits)
+    root = _git(repo, "rev-parse", "--show-toplevel")[1].strip()
+    changes = Changes(is_git_repo=True, has_commits=has_commits, root=root)
 
     # Stage everything into a throwaway copy of the index, so untracked files and plain `mv`
     # renames show up in git's own diff without touching the user's real index.
@@ -47,7 +48,9 @@ def collect_changes(repo_path: str | Path) -> Changes:
         tmp_index = Path(tmp) / "index"
         real_index = repo / _git(repo, "rev-parse", "--git-path", "index")[1].strip()
         if real_index.exists():
-            shutil.copyfile(real_index, tmp_index)
+            # copy2 keeps the index mtime; a fresh mtime defeats git's racy-entry check and
+            # same-size edits made right after the index was written would look unchanged.
+            shutil.copy2(real_index, tmp_index)
         env = {**os.environ, "GIT_INDEX_FILE": str(tmp_index)}
         if _git(repo, "add", "-A", env=env)[0] != 0:
             changes.warnings.append("git add into a temporary index failed; diff checks skipped.")

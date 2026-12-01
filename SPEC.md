@@ -84,7 +84,11 @@ Principle: **deterministic first, LLM last.** Everything checkable by code is ch
 - `tool_use` blocks have `id`, `name`, `input`. Shell commands: `name` = `Bash` or `PowerShell`, `input.command`. File writes: `Write` / `Edit` with `input.file_path`. Reads: `Read`, `Glob`, `Grep`.
 - Results arrive in a later `user` line: `message.content[].type == "tool_result"`, linked by `tool_use_id`. Extra detail in `toolUseResult`: `stdout`, `stderr`, `interrupted`, plus `is_error` on the content block.
 - **There is no exit code field.** Test results must be read from stdout/stderr (see 5.3).
-- A human prompt is a `user` line with `origin.kind == "human"` and a text content block. `promptId` groups everything in one turn.
+- A human prompt is a `user` line with `origin.kind == "human"` and text content. `promptId` groups everything in one turn.
+- Human prompt `message.content` is often a **plain string**, not a list of text blocks — accept both.
+- `user` lines with `isMeta: true` (local-command caveats etc.) carry text but no `origin` — they are **not** prompts.
+- When one API message is split across several lines (same `message.id`), only the **last** line carries `stop_reason`; earlier ones have `null`. "Message has `end_turn`" therefore means *any* line of that `message.id` has it.
+- Assistant lines with `isApiErrorMessage: true` are synthetic error/retry notices — skip them.
 - One file can hold **several prompts**. ClaimCheck analyses **only the last human prompt's turn** (or `--prompt-index N`).
 - The **final message** = the last assistant `text` block of that turn whose message has `stop_reason == "end_turn"`. If the turn was interrupted or has no final text → report "no final message" and skip the claim layer.
 
@@ -95,9 +99,11 @@ Principle: **deterministic first, LLM last.** Everything checkable by code is ch
 ### 5.2 Diff collector — `collectors/diff.py`
 
 - Requires a git repo. If not a repo → diff-based checks are skipped with a clear warning (claims can still be checked against the transcript).
-- Collects changes since `HEAD`: modified, added (including **untracked** files), deleted. Uses `git diff HEAD --name-status`, `git diff HEAD` (unified diff), and `git status --porcelain` for untracked files.
-- Repo with no commits yet → treat all files as added.
-- Large diffs: cap analysed hunks per file (configurable); report what was skipped.
+- Collects changes since `HEAD`: modified, added (including **untracked** files), deleted, renamed.
+- **Temporary-index approach:** copy the repo's index into a temp directory, point `GIT_INDEX_FILE` at the copy, run `git add -A` (respects `.gitignore`, picks up untracked files), then diff that index against the base with `git diff --cached -M --name-status -z` (file list + status) and `git diff --cached -M -U0` (numbered added/removed lines). The user's real index is never touched, and a plain `mv` is detected as a rename by git itself. Side effect: unreachable blobs in `.git/objects`, removed by `git gc`.
+- Binary files: status only, no line content. Paths always use forward slashes. Output decoded as UTF-8 with `errors="replace"`.
+- Repo with no commits yet → diff against the empty tree, so all files are added.
+- Large diffs: cap at 2000 changed lines per file; set `truncated` and add a warning.
 
 ### 5.3 Test-result parser — `collectors/test_results.py`
 

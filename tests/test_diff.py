@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 import pytest
@@ -35,6 +36,17 @@ def test_modified_with_line_numbers(repo):
     assert f.status == "modified"
     assert f.removed_lines == [(2, "two")]
     assert f.added_lines == [(2, "TWO"), (4, "four")]
+
+
+def test_same_size_edit_with_unchanged_mtime(repo):
+    # Regression (racy git): a same-size edit whose mtime equals the index's must still be seen.
+    # Copying the index without its mtime made git trust the stale stat data and miss it.
+    target = repo / "a.py"
+    stamp = target.stat().st_mtime_ns
+    target.write_text("one\ntwo\nTHREE\n")  # same size as before
+    os.utime(target, ns=(stamp, stamp))
+    os.utime(repo / ".git" / "index", ns=(stamp, stamp))
+    assert by_path(collect_changes(repo))["a.py"].status == "modified"
 
 
 def test_untracked_file_is_added(repo):

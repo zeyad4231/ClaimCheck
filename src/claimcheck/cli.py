@@ -6,6 +6,11 @@ from typing import Annotated
 import typer
 
 from claimcheck import __version__
+from claimcheck.checks import run_all
+from claimcheck.collectors.diff import collect_changes
+from claimcheck.collectors.test_results import parse_test_runs
+from claimcheck.collectors.transcript import find_latest_session, load_turn
+from claimcheck.report import build_receipt, render_terminal, save_markdown
 
 # Exit codes (SPEC 5.6)
 EXIT_OK = 0  # clean
@@ -46,10 +51,24 @@ def check(
     ] = False,
 ) -> None:
     """Check the agent's last turn and print a receipt."""
-    typer.echo("check: not implemented yet")
-    typer.echo(f"  session: {session}")
-    typer.echo(f"  prompt_index: {prompt_index}")
-    typer.echo(f"  strict: {strict}")
-    typer.echo(f"  json: {json_output}")
-    typer.echo(f"  no_llm: {no_llm}")
-    raise typer.Exit(EXIT_OK)
+    # `strict` changes nothing here yet: exit code 1 already signals failure; it matters for the Stop hook.
+    if not no_llm:
+        typer.echo("claim layer not built yet; running deterministic checks only", err=True)
+    try:
+        cwd = Path.cwd()
+        session = session or find_latest_session(cwd)
+        if session is None:
+            typer.echo("No Claude Code session found for this folder; pass --session PATH.", err=True)
+            raise typer.Exit(EXIT_INTERNAL_ERROR)
+        turn = load_turn(session, prompt_index)
+        changes = collect_changes(cwd)
+        repo = Path(changes.root) if changes.root else cwd
+        receipt = build_receipt(session, turn, changes, parse_test_runs(turn), run_all(turn, changes, repo))
+        save_markdown(receipt, repo)
+    except typer.Exit:
+        raise
+    except Exception as exc:  # exit code 2 = ClaimCheck itself failed
+        typer.echo(f"claimcheck failed: {type(exc).__name__}: {exc}", err=True)
+        raise typer.Exit(EXIT_INTERNAL_ERROR) from exc
+    typer.echo(receipt.model_dump_json(indent=2) if json_output else render_terminal(receipt))
+    raise typer.Exit(receipt.exit_code)
