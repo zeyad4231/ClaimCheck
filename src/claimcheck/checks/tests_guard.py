@@ -9,7 +9,7 @@ from claimcheck.models import Changes, Finding, Turn
 
 CHECK = "tests_guard"
 _SKIP = re.compile(r"@pytest\.mark\.(skip|skipif|xfail)\b|@unittest\.(skip|skipIf|skipUnless|expectedFailure)\b")
-_TEST_DEF = re.compile(r"^\s*(async\s+)?def test\w*\s*\(")
+TEST_DEF = re.compile(r"^\s*(async\s+)?def test\w*\s*\(")
 
 
 def run(turn: Turn, changes: Changes, repo_path: str | Path) -> list[Finding]:
@@ -26,8 +26,8 @@ def run(turn: Turn, changes: Changes, repo_path: str | Path) -> list[Finding]:
             if m := _SKIP.search(text):
                 findings.append(Finding(check=CHECK, severity="error", file=fc.path, line=line,
                                         message=f"Test skip/xfail marker added ({m[0]})", evidence=text.strip()))
-        removed = sum(bool(_TEST_DEF.match(t)) for _, t in fc.removed_lines)
-        added = sum(bool(_TEST_DEF.match(t)) for _, t in fc.added_lines)
+        removed = sum(bool(TEST_DEF.match(t)) for _, t in fc.removed_lines)
+        added = sum(bool(TEST_DEF.match(t)) for _, t in fc.added_lines)
         if removed > added:
             findings.append(Finding(check=CHECK, severity="error", file=fc.path,
                                     message=f"{removed - added} test function(s) removed",

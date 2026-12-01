@@ -8,7 +8,10 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "langgraph>=1.2.25",
+    "openai>=3.61.0",
     "pydantic>=2",
+    "python-dotenv>=1.2.4",
     "typer>=0.29.3",
 ]
 
@@ -27,3 +30,4 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["live: calls the real OpenAI API (run with --live and OPENAI_API_KEY)"]

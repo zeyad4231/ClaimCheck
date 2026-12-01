@@ -3,6 +3,28 @@ from pathlib import Path
 
 import pytest
 
+from claimcheck.config import load_api_key
+
+REPO_ROOT = Path(__file__).parent.parent
+
+
+def pytest_addoption(parser):
+    parser.addoption("--live", action="store_true", help="run tests that call the real OpenAI API")
+
+
+def pytest_collection_modifyitems(config, items):
+    has_key = load_api_key(REPO_ROOT) is not None
+    for item in items:
+        if "live" in item.keywords and not (config.getoption("--live") and has_key):
+            item.add_marker(pytest.mark.skip(reason="live test: needs --live and OPENAI_API_KEY"))
+
+
+@pytest.fixture(autouse=True)
+def no_api_key(request, monkeypatch):
+    """Offline by default: no test can reach OpenAI unless it is marked live."""
+    if "live" not in request.keywords:
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
 
 def git(repo: Path, *args: str) -> None:
     subprocess.run(

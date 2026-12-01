@@ -1,5 +1,7 @@
 """ClaimCheck command-line interface."""
 
+import time
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Annotated
 
@@ -7,9 +9,11 @@ import typer
 
 from claimcheck import __version__
 from claimcheck.checks import run_all
+from claimcheck.claims.verify import run_claim_layer
 from claimcheck.collectors.diff import collect_changes
 from claimcheck.collectors.test_results import parse_test_runs
 from claimcheck.collectors.transcript import find_latest_session, load_turn
+from claimcheck.config import load_api_key, load_config
 from claimcheck.report import build_receipt, render_terminal, save_markdown
 
 # Exit codes (SPEC 5.6)
@@ -51,9 +55,9 @@ def check(
     ] = False,
 ) -> None:
     """Check the agent's last turn and print a receipt."""
-    # `strict` changes nothing here yet: exit code 1 already signals failure; it matters for the Stop hook.
-    if not no_llm:
-        typer.echo("claim layer not built yet; running deterministic checks only", err=True)
+    # `strict` (flag or config) changes nothing in the CLI yet: exit code 1 already signals failure;
+    # it decides blocking in the Stop hook.
+    started = time.perf_counter()
     try:
         cwd = Path.cwd()
         session = session or find_latest_session(cwd)
@@ -63,7 +67,23 @@ def check(
         turn = load_turn(session, prompt_index)
         changes = collect_changes(cwd)
         repo = Path(changes.root) if changes.root else cwd
-        receipt = build_receipt(session, turn, changes, parse_test_runs(turn), run_all(turn, changes, repo))
+        config = load_config(repo)
+        changes.files = [f for f in changes.files
+                         if not any(fnmatch(f.path, pattern) for pattern in config.ignore)]
+        test_runs = parse_test_runs(turn)
+        findings = run_all(turn, changes, repo)
+
+        claims, note = None, None
+        if no_llm:
+            note = "--no-llm"
+        elif (api_key := load_api_key(repo)) is None:
+            note = "OPENAI_API_KEY not set"
+            typer.echo("OPENAI_API_KEY not set; running deterministic checks only", err=True)
+        else:
+            claims = run_claim_layer(turn, changes, test_runs, config, api_key)
+
+        receipt = build_receipt(session, turn, changes, test_runs, findings, claims, note,
+                                duration_s=time.perf_counter() - started)
         save_markdown(receipt, repo)
     except typer.Exit:
         raise

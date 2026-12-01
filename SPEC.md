@@ -131,7 +131,12 @@ Each check returns `Finding {check, severity: error|warning|info, file, line?, m
 
 ### 5.5 Claim layer — `claims/`
 
-**Model:** OpenAI `gpt-6-luna` (pinned in config, logged with every run). Structured outputs via Pydantic schema. `reasoning_effort: low`. Target cost < $0.001 per run.
+**Model:** OpenAI `gpt-6-luna` (pinned in config, logged with every run). `reasoning_effort: low`. Target cost < $0.001 per run.
+Price (OpenAI pricing page, checked 2026-12-01): $0.10 / 1M input, $0.50 / 1M output (prompts ≤ 272K tokens); kept in `config.MODEL_PRICES`.
+
+**Call (`extract.py`):** `client.responses.parse(model, input=[system, user=final message], text_format=ClaimList, reasoning={"effort": ...}, max_output_tokens=4000)`; parsed result in `response.output_parsed`; usage from `usage.input_tokens` / `usage.output_tokens`. Refusal, incomplete response or any API error is returned as an error, never raised.
+
+**Cost cap:** before calling, estimate an upper bound (input ≈ characters / 3, output = the full `max_output_tokens` budget). If it exceeds `max_llm_cost_per_run`, or the model has no known price, skip the claim layer and say why.
 
 **Only the agent's final message is sent to the LLM.** Never the transcript, diff, or code.
 
@@ -152,8 +157,9 @@ class ClaimList(BaseModel):
 
 **Verification (`verify.py`, LangGraph):**
 ```
-extract_claims → route_by_kind → [deterministic verifier per kind] → aggregate
-                        └─ schema failure / empty → retry once → else "extraction failed"
+extract ──claims──▶ verify (route_by_kind = dispatch table) ──▶ aggregate
+   ▲  └─ API error / refusal / schema failure / empty ─┐
+   └────────────── retry once ─────────────────────────┘ → else aggregate: "extraction failed"
 ```
 
 | Claim kind | Verified by |
@@ -175,7 +181,7 @@ The LLM never decides the status. It only extracts claims; code decides.
 
 ### 5.6 Report — `report.py`
 
-- Terminal receipt (colour, compact, ~10–25 lines), ordered: false claims → errors → warnings → verified → riskiest files to read.
+- Terminal receipt (colour, compact, ~10–25 lines), ordered: false claims → errors → warnings → unverified claims → info → verified claims → riskiest files to read ("Read first"). Labels are ASCII (`FALSE`/`ERROR`/`WARN`/`UNVERIFIED`/`INFO`/`VERIFIED`) because legacy Windows code pages can't print emoji.
 - `--json` for machines (MCP, CI, evals).
 - Markdown copy saved to `.claimcheck/receipts/<timestamp>.md` (gitignored by default).
 - Footer: model used, LLM cost of this run, total time.
@@ -214,7 +220,9 @@ strict = false
 max_llm_cost_per_run = 0.01   # USD; skip LLM layer if estimate exceeds
 ignore = ["docs/**", "*.md"]
 ```
-API key: `OPENAI_API_KEY` environment variable. Missing key → run with `--no-llm` behaviour and say so.
+Unknown keys or invalid values are an error (exit 2), so typos don't pass silently. `ignore` globs (fnmatch) drop matching changed files before any check runs.
+
+API key: `OPENAI_API_KEY` environment variable, else a `.env` file in the project root (read with python-dotenv from that exact path; not copied into the environment). Missing key → run with `--no-llm` behaviour and print one line saying so. The key is never logged; API error text is redacted before it reaches the receipt.
 
 ## 7. Privacy & safety
 
@@ -281,7 +289,7 @@ Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux
 ## 11. Open questions (resolve during build)
 
 - Exact Claude Code hook output for showing a message to the user (Day 1 check).
-- Confirm `gpt-6-luna` price and account access on OpenAI's own pricing page.
+- ~~Confirm `gpt-6-luna` price on OpenAI's own pricing page~~ — done 2026-12-01: $0.10 / $0.50 per 1M tokens.
 - PyPI name `claimcheck` availability.
 - Whether the escalation model is needed at all (decide from eval failures).
 

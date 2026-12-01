@@ -30,3 +30,12 @@
 | 26 | Temp index copied with `shutil.copy2` (keeps mtime) | `shutil.copyfile` | A fresh index mtime disables git's racy-entry check: same-size edits made in the same second as the index write were missed (flaky in tests) |
 | 27 | Terminal receipt uses ASCII labels (`ERROR`/`WARN`/`INFO`) plus colour | Emoji ✅ ❌ ⚠️ from SPEC 5.6 | Legacy Windows code pages can crash on emoji; revisit when the claim layer lands |
 | 28 | No session found, unreadable session or bad `--prompt-index` → exit 2 | Run diff checks without a transcript | Scope and tests-run checks would flag everything without a turn |
+| 29 | Claim extraction via OpenAI Responses API `responses.parse(text_format=ClaimList)` | Chat Completions `response_format`, hand-written JSON schema | Current documented SDK path; the SDK builds the strict schema from Pydantic and returns `output_parsed` |
+| 30 | Model prices live in `config.MODEL_PRICES` (gpt-6-luna $0.10 / $0.50 per 1M, checked 2026-12-01); a model without a price skips the claim layer | Fetch prices at runtime; run without a cap | No network call for pricing; the cost cap can't be enforced without a price |
+| 31 | Cost estimate is an upper bound: input ≈ chars / 3, output = full `max_output_tokens` (4000) | Average-case estimate | The cap must never be exceeded by surprise; even the worst case is ~$0.002 |
+| 32 | `.env` read only from the project root with `dotenv_values`, not loaded into `os.environ`; env var wins | `load_dotenv()` with parent-folder search | Don't pick up some other project's key; don't leak the key to subprocesses (symbols/deps checks) |
+| 33 | API errors, refusals and truncated responses count as failed extractions and get the same one retry | Retry only on schema failure | One code path; transient API errors are the most common failure |
+| 34 | `route_by_kind` is a dispatch table inside one `verify` node | One graph node per claim kind | Verifiers are plain synchronous functions; seven nodes would add wiring, not behaviour |
+| 35 | Empty claim list after the retry is reported as "no checkable claims found", not a crash | Treat empty as success | SPEC says empty → retry; a message with no claims still ends cleanly |
+| 36 | `[tool.claimcheck]` rejects unknown keys (`extra="forbid"`) → exit 2 | Ignore unknown keys | A typo like `strct = true` would otherwise silently do nothing |
+| 37 | Live API test needs both `--live` and a key; every other test runs with `OPENAI_API_KEY` removed | Network in normal test runs | CI stays free, offline and deterministic |

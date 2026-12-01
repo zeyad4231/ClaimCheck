@@ -6,12 +6,14 @@ from pathlib import Path
 import typer
 from pydantic import BaseModel
 
+from claimcheck.claims.schema import ClaimLayerResult, ClaimResult
 from claimcheck.models import Changes, Finding, TestRun, Turn
 
 READ_FIRST_MAX = 3
 INFO_SHOWN_MAX = 5
 _ORDER = {"error": 0, "warning": 1, "info": 2}
 _LABEL = {"error": ("ERROR", "red"), "warning": ("WARN", "yellow"), "info": ("INFO", "blue")}
+_CLAIM_LABEL = {"false": ("FALSE", "red"), "unverified": ("UNVERIFIED", "yellow"), "verified": ("VERIFIED", "green")}
 
 
 class ReadFirst(BaseModel):
@@ -25,26 +27,37 @@ class Receipt(BaseModel):
     session: str | None
     prompt_index: int | None
     has_final_message: bool
-    claims_checked: bool = False  # claim layer not built yet
+    claims: ClaimLayerResult | None  # None = --no-llm or no API key (see claims_note)
+    claims_note: str | None = None
     test_runs: list[TestRun]
     findings: list[Finding]
     read_first: list[ReadFirst]
     warnings: list[str]
+    model: str | None
+    llm_cost_usd: float
+    duration_s: float
     exit_code: int
 
 
 def build_receipt(session: Path | None, turn: Turn, changes: Changes, test_runs: list[TestRun],
-                  findings: list[Finding], extra_warnings: list[str] = ()) -> Receipt:
+                  findings: list[Finding], claims: ClaimLayerResult | None = None,
+                  claims_note: str | None = None, duration_s: float = 0.0) -> Receipt:
     findings = sorted(findings, key=lambda f: (_ORDER[f.severity], f.file or "", f.line or 0))
+    has_false = bool(claims and any(r.status == "false" for r in claims.results))
     return Receipt(
         session=str(session) if session else None,
         prompt_index=turn.prompt_index,
         has_final_message=turn.final_message is not None,
+        claims=claims,
+        claims_note=claims_note,
         test_runs=test_runs,
         findings=findings,
         read_first=_read_first(changes, findings),
-        warnings=[*extra_warnings, *changes.warnings],
-        exit_code=1 if any(f.severity == "error" for f in findings) else 0,
+        warnings=list(changes.warnings),
+        model=claims.model if claims and claims.ran else None,
+        llm_cost_usd=claims.cost_usd if claims else 0.0,
+        duration_s=round(duration_s, 2),
+        exit_code=1 if has_false or any(f.severity == "error" for f in findings) else 0,
     )
 
 
@@ -76,8 +89,47 @@ def _tests_line(runs: list[TestRun]) -> str:
     return f"last run {last.verdict.upper()}: `{last.command}`" + (f" ({counts})" if counts else "")
 
 
+def _claims_line(receipt: Receipt) -> str:
+    c = receipt.claims
+    if c is None:
+        return f"Claims: skipped ({receipt.claims_note or 'not run'})"
+    if not c.ran:
+        return f"Claims: skipped ({c.skipped_reason})"
+    if c.error:
+        return f"Claims: extraction failed after {c.attempts} attempt(s): {c.error}"
+    counts = {s: sum(r.status == s for r in c.results) for s in _CLAIM_LABEL}
+    return f"Claims: {len(c.results)} checked: " + ", ".join(f"{n} {s}" for s, n in counts.items())
+
+
 def _where(f: Finding) -> str:
     return f"{f.file}:{f.line}" if f.file and f.line else (f.file or "")
+
+
+def _claim_block(status: str, results: list[ClaimResult], style) -> list[str]:
+    if not results:
+        return []
+    label, colour = _CLAIM_LABEL[status]
+    out = ["", style(f"{label} CLAIMS ({len(results)})", colour)]
+    for r in results:
+        out.append(f'  [{r.claim.kind}] "{r.claim.quote}"')
+        out.append(f"      {r.evidence}")
+    return out
+
+
+def _finding_block(sev: str, items: list[Finding], style) -> list[str]:
+    if not items:
+        return []
+    label, colour = _LABEL[sev]
+    out = ["", style(f"{label} ({len(items)})", colour)]
+    shown = items if sev != "info" else items[:INFO_SHOWN_MAX]
+    for f in shown:
+        where = _where(f)
+        out.append(f"  [{f.check}] {where + ' ' if where else ''}{f.message}")
+        if f.evidence and sev != "info":
+            out.append(f"      {f.evidence}")
+    if len(items) > len(shown):
+        out.append(f"  ... and {len(items) - len(shown)} more")
+    return out
 
 
 def _lines(receipt: Receipt, style) -> list[str]:
@@ -88,31 +140,26 @@ def _lines(receipt: Receipt, style) -> list[str]:
         style("ClaimCheck receipt", "bold"),
         f"Session {session}  |  prompt {prompt}  |  final message: {'yes' if receipt.has_final_message else 'no'}",
         f"Tests: {_tests_line(receipt.test_runs)}",
-        "Claims: not checked (claim layer not built yet)",
+        _claims_line(receipt),
     ]
-    by_sev = {s: [f for f in receipt.findings if f.severity == s] for s in _ORDER}
-    for sev in _ORDER:  # false claims would go first; errors, warnings, info follow
-        items = by_sev[sev]
-        if not items:
-            continue
-        label, colour = _LABEL[sev]
-        out.append("")
-        out.append(style(f"{label} ({len(items)})", colour))
-        shown = items if sev != "info" else items[:INFO_SHOWN_MAX]
-        for f in shown:
-            where = _where(f)
-            out.append(f"  [{f.check}] {where + ' ' if where else ''}{f.message}")
-            if f.evidence and sev != "info":
-                out.append(f"      {f.evidence}")
-        if len(items) > len(shown):
-            out.append(f"  ... and {len(items) - len(shown)} more")
-    if not receipt.findings:
+    results = receipt.claims.results if receipt.claims else []
+    claims = {s: [r for r in results if r.status == s] for s in _CLAIM_LABEL}
+    findings = {s: [f for f in receipt.findings if f.severity == s] for s in _ORDER}
+    # Order: false claims, errors, warnings, unverified claims, info, verified claims.
+    out += _claim_block("false", claims["false"], style)
+    out += _finding_block("error", findings["error"], style)
+    out += _finding_block("warning", findings["warning"], style)
+    out += _claim_block("unverified", claims["unverified"], style)
+    out += _finding_block("info", findings["info"], style)
+    out += _claim_block("verified", claims["verified"], style)
+    if not receipt.findings and not results:
         out += ["", style("No findings.", "green")]
     if receipt.read_first:
         out += ["", style("Read first", "bold")]
         out += [f"  {i}. {r.file} (+{r.added} -{r.removed}) {r.reason}" for i, r in enumerate(receipt.read_first, 1)]
     if receipt.warnings:
         out += ["", *(f"Note: {w}" for w in receipt.warnings)]
+    out += ["", f"Model {receipt.model or 'none'}  |  LLM cost ${receipt.llm_cost_usd:.6f}  |  {receipt.duration_s:.1f}s"]
     return out
 
 
