@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from claimcheck.collectors.transcript import find_latest_session, load_turn
+from fibcheck.collectors.transcript import find_latest_session, load_turn
 
 SESSIONS = Path(__file__).parent / "fixtures" / "sessions"
 
@@ -97,7 +97,7 @@ def test_receipt_command_is_not_a_turn(tmp_path):
         tmp_path / "s.jsonl",
         _prompt("Fix it."),
         _say("m1", "end_turn", _text("Done.")),
-        _prompt("<command-message>claimcheck:receipt</command-message>\n<command-name>/claimcheck:receipt</command-name>"),
+        _prompt("<command-message>fibcheck:receipt</command-message>\n<command-name>/fibcheck:receipt</command-name>"),
         _say("m2", "end_turn", _text("Here is the receipt.")),
     )
     turn = load_turn(session)

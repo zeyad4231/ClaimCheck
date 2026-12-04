@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from claimcheck.checks import deps, scope, stubs, symbols, tests_guard
-from claimcheck.models import Changes, Finding, Turn
+from fibcheck.checks import deps, scope, stubs, symbols, tests_guard
+from fibcheck.models import Changes, Finding, Turn
 
 ALL_CHECKS = (tests_guard, scope, symbols, deps, stubs)
 

@@ -1,8 +1,8 @@
 {
-  "name": "claimcheck",
-  "description": "Checks what Claude claimed against the transcript and git diff after every turn. Requires the claimcheck CLI on PATH: uv tool install git+https://github.com/zeyad4231/ClaimCheck",
+  "name": "fibcheck",
+  "description": "FibCheck: catch your coding agent's fibs. Checks what Claude claimed against the transcript and git diff after every turn. Requires the fibcheck CLI on PATH: uv tool install fibcheck (or pipx install fibcheck)",
   "author": {
     "name": "zeyad4231"
   },
-  "repository": "https://github.com/zeyad4231/ClaimCheck"
+  "repository": "https://github.com/zeyad4231/FibCheck"
 }

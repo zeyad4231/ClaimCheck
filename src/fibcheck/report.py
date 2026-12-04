@@ -6,8 +6,8 @@ from pathlib import Path
 import typer
 from pydantic import BaseModel
 
-from claimcheck.claims.schema import ClaimLayerResult, ClaimResult
-from claimcheck.models import Changes, Finding, TestRun, Turn
+from fibcheck.claims.schema import ClaimLayerResult, ClaimResult
+from fibcheck.models import Changes, Finding, TestRun, Turn
 
 READ_FIRST_MAX = 3
 INFO_SHOWN_MAX = 5
@@ -139,7 +139,7 @@ def _lines(receipt: Receipt, style) -> list[str]:
     session = Path(receipt.session).name if receipt.session else "none"
     prompt = "-" if receipt.prompt_index is None else f"#{receipt.prompt_index}"
     out = [
-        style("ClaimCheck receipt", "bold"),
+        style("FibCheck receipt", "bold"),
         f"Session {session}  |  prompt {prompt}  |  final message: {'yes' if receipt.has_final_message else 'no'}",
         f"Tests: {_tests_line(receipt.test_runs)}",
         _claims_line(receipt),
@@ -181,7 +181,7 @@ def summary_line(receipt: Receipt, saved: Path) -> str:
         (sum(r.status == "unverified" for r in results), "unverified claim(s)"),
     ]
     found = ", ".join(f"{n} {label}" for n, label in counts if n) or "no problems found"
-    return f"ClaimCheck: {found}. {_claims_line(receipt)}. Receipt: {saved}"
+    return f"FibCheck: {found}. {_claims_line(receipt)}. Receipt: {saved}"
 
 
 def problems_text(receipt: Receipt) -> str:
@@ -191,18 +191,18 @@ def problems_text(receipt: Receipt) -> str:
     results = receipt.claims.results if receipt.claims else []
     lines = _claim_block("false", [r for r in results if r.status == "false"], plain)
     lines += _finding_block("error", [f for f in receipt.findings if f.severity == "error"], plain)
-    return "ClaimCheck strict mode found problems. Fix them, or correct your summary, before finishing:\n" + \
+    return "FibCheck strict mode found problems. Fix them, or correct your summary, before finishing:\n" + \
         "\n".join(line for line in lines if line)
 
 
 def render_markdown(receipt: Receipt) -> str:
     lines = _lines(receipt, lambda text, colour: f"**{text}**")
-    lines[0] = "# ClaimCheck receipt"
+    lines[0] = "# FibCheck receipt"
     return "\n".join(f"{line}  " if line else line for line in lines) + "\n"
 
 
 def save_markdown(receipt: Receipt, repo: Path) -> Path:
-    folder = repo / ".claimcheck"
+    folder = repo / ".fibcheck"
     receipts = folder / "receipts"
     receipts.mkdir(parents=True, exist_ok=True)
     ignore = folder / ".gitignore"

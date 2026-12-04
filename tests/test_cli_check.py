@@ -4,8 +4,8 @@ from pathlib import Path
 from conftest import write
 from typer.testing import CliRunner
 
-from claimcheck.claims.schema import Claim, ClaimList, Extraction
-from claimcheck.cli import app
+from fibcheck.claims.schema import Claim, ClaimList, Extraction
+from fibcheck.cli import app
 
 runner = CliRunner()
 SESSION = Path(__file__).parent / "fixtures" / "sessions" / "two_prompts.jsonl"
@@ -29,11 +29,11 @@ def test_receipt_end_to_end(make_repo, monkeypatch):
     assert out.index("ERROR (1)") < out.index("WARN (3)") < out.index("Read first")
     assert "[tests_guard] test_app.py Test file deleted" in out
     assert "Tests: last run PASS: `uv run pytest -q` (4 passed)" in out
-    [saved] = (repo / ".claimcheck" / "receipts").glob("*.md")
+    [saved] = (repo / ".fibcheck" / "receipts").glob("*.md")
     assert "Test file deleted" in saved.read_text(encoding="utf-8")
     # the receipt folder ignores itself, so a second run doesn't see it as a new file
     again = json.loads(runner.invoke(app, ["check", "--no-llm", "--json", "--session", str(SESSION)]).stdout)
-    assert not [f for f in again["findings"] if (f["file"] or "").startswith(".claimcheck")]
+    assert not [f for f in again["findings"] if (f["file"] or "").startswith(".fibcheck")]
 
 
 def test_json_output(make_repo, monkeypatch):
@@ -49,7 +49,7 @@ def test_internal_error_exit_code(make_repo, monkeypatch):
     monkeypatch.chdir(make_repo({}))
     result = runner.invoke(app, ["check", "--no-llm", "--session", "missing.jsonl"])
     assert result.exit_code == 2
-    assert "claimcheck failed" in result.output
+    assert "fibcheck failed" in result.output
 
 
 def test_bad_prompt_index_exit_code(make_repo, monkeypatch):
@@ -65,7 +65,7 @@ def fake_extractor(monkeypatch, claims):
     def fake(final_message, config, api_key, client=None):
         seen.append(final_message)
         return Extraction(claims=ClaimList(claims=claims), input_tokens=500, output_tokens=100, cost_usd=0.0001)
-    monkeypatch.setattr("claimcheck.claims.verify.extract_claims", fake)
+    monkeypatch.setattr("fibcheck.claims.verify.extract_claims", fake)
     return seen
 
 
@@ -109,7 +109,7 @@ def test_no_llm_never_calls_extractor(make_repo, monkeypatch):
 
 
 def test_ignore_patterns_from_config(make_repo, monkeypatch):
-    repo = clean_repo_with_key(make_repo, monkeypatch, '[tool.claimcheck]\nignore = ["docs/**"]\n')
+    repo = clean_repo_with_key(make_repo, monkeypatch, '[tool.fibcheck]\nignore = ["docs/**"]\n')
     write(repo, "docs/guide.md", "new\n")
     result = runner.invoke(app, ["check", "--no-llm", "--json", "--session", str(SESSION)])
     assert not [f for f in json.loads(result.stdout)["findings"] if f["file"] == "docs/guide.md"]

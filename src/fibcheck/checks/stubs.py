@@ -4,8 +4,8 @@ import ast
 import re
 from pathlib import Path
 
-from claimcheck.checks._common import added_line_numbers, changed_py_files, parse_file
-from claimcheck.models import Changes, Finding, Turn
+from fibcheck.checks._common import added_line_numbers, changed_py_files, parse_file
+from fibcheck.models import Changes, Finding, Turn
 
 CHECK = "stubs"
 _TODO = re.compile(r"\b(TODO|FIXME)\b")

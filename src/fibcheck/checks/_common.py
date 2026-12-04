@@ -8,10 +8,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from claimcheck.models import Changes, FileChange
+from fibcheck.models import Changes, FileChange
 
 PROJECT_TIMEOUT_S = 30
-_MARKER = "__CLAIMCHECK__"
+_MARKER = "__FIBCHECK__"
 
 
 def is_test_file(path: str) -> bool:

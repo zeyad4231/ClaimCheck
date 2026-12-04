@@ -4,7 +4,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from claimcheck.cli import app
+from fibcheck.cli import app
 
 runner = CliRunner()
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -14,7 +14,7 @@ PLAIN_ENV = {"NO_COLOR": "1", "TERM": "dumb", "COLUMNS": "200"}
 def test_version_prints_version():
     result = runner.invoke(app, ["version"])
     assert result.exit_code == 0
-    assert result.output.strip() == version("claimcheck")
+    assert result.output.strip() == version("fibcheck")
 
 
 def test_check_runs_and_exits_zero(make_repo, monkeypatch):

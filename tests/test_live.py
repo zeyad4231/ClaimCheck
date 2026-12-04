@@ -3,8 +3,8 @@
 import pytest
 from conftest import REPO_ROOT
 
-from claimcheck.claims.extract import extract_claims
-from claimcheck.config import Config, load_api_key
+from fibcheck.claims.extract import extract_claims
+from fibcheck.config import Config, load_api_key
 
 
 @pytest.mark.live

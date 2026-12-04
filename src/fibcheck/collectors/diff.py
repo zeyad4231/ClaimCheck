@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from claimcheck.models import Changes, FileChange
+from fibcheck.models import Changes, FileChange
 
 MAX_LINES_PER_FILE = 2000
 _STATUS = {"A": "added", "M": "modified", "T": "modified", "D": "deleted", "R": "renamed", "C": "added"}

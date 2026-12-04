@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "claimcheck": { "command": "claimcheck-mcp" }
+    "fibcheck": { "command": "fibcheck-mcp" }
   }
 }

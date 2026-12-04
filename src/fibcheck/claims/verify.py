@@ -15,11 +15,11 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from claimcheck.checks.tests_guard import TEST_DEF
-from claimcheck.claims.extract import estimate_cost, extract_claims
-from claimcheck.claims.schema import Claim, ClaimLayerResult, ClaimResult, Extraction
-from claimcheck.config import MODEL_PRICES, Config
-from claimcheck.models import Changes, TestRun, Turn
+from fibcheck.checks.tests_guard import TEST_DEF
+from fibcheck.claims.extract import estimate_cost, extract_claims
+from fibcheck.claims.schema import Claim, ClaimLayerResult, ClaimResult, Extraction
+from fibcheck.config import MODEL_PRICES, Config
+from fibcheck.models import Changes, TestRun, Turn
 
 MAX_ATTEMPTS = 2  # first try + one retry
 SHELL_TOOLS = {"Bash", "PowerShell"}

@@ -2,7 +2,7 @@ import json
 
 from test_cli_check import SESSION, dirty_repo
 
-from claimcheck.mcp_server import verify_diff
+from fibcheck.mcp_server import verify_diff
 
 
 def test_verify_diff_returns_receipt_json(make_repo, monkeypatch):

@@ -1,8 +1,10 @@
-# ClaimCheck (CC) — v1 Spec
+# FibCheck — v1 Spec
 
-> After your coding agent says "done", ClaimCheck tells you what it **actually** did, what it **claimed**, and which changes you must read before committing.
+> Formerly ClaimCheck (renamed in v0.3.0, decision 58).
 
-Status: v0.2.0 · Owner: Zeyad · Last updated: 2026-12-04
+> After your coding agent says "done", FibCheck tells you what it **actually** did, what it **claimed**, and which changes you must read before committing.
+
+Status: v0.3.0 · Owner: Zeyad · Last updated: 2026-12-04
 
 ---
 
@@ -12,7 +14,7 @@ Coding agents (Claude Code, Codex, etc.) end each task with a summary like *"Fix
 
 Asking the agent to "review what you did" doesn't solve it: same model, same blind spots, and it answers from memory instead of evidence.
 
-ClaimCheck verifies the agent's claims against **evidence**: the session transcript (what actually ran) and the git diff (what actually changed).
+FibCheck verifies the agent's claims against **evidence**: the session transcript (what actually ran) and the git diff (what actually changed).
 
 ## 2. Scope
 
@@ -26,14 +28,14 @@ ClaimCheck verifies the agent's claims against **evidence**: the session transcr
 **Not in v1 (later versions)**
 - JavaScript/TypeScript checks
 - Codex / Gemini CLI transcripts
-- `claimcheck cost` subcommand (token-waste analysis)
+- `fibcheck cost` subcommand (token-waste analysis)
 - GitHub Action
-- Auto-fixing anything — ClaimCheck reports, it never edits code
+- Auto-fixing anything — FibCheck reports, it never edits code
 
 ## 3. User flow
 
 1. Developer gives Claude Code a task. The agent works and ends with a summary message.
-2. ClaimCheck runs: automatically via the Stop hook, or manually with `claimcheck check` / `/receipt`.
+2. FibCheck runs: automatically via the Stop hook, or manually with `fibcheck check` / `/receipt`.
 3. In ~10 seconds the terminal shows a **receipt**:
    - each claim marked ✅ verified / ❌ false / ⚠️ unverified, with the evidence
    - red flags from deterministic checks
@@ -76,7 +78,7 @@ Principle: **deterministic first, LLM last.** Everything checkable by code is ch
 **Input:** path to a Claude Code session file (`.jsonl`). Found via:
 1. `transcript_path` from the Stop hook input, or
 2. `--session <path>`, or
-3. newest `.jsonl` in `~/.claude/projects/<encoded-project-dir>/` (Windows example: `c--Users-zeyad-Projects-ClaimCheck`; casing of the drive letter varies, match case-insensitively).
+3. newest `.jsonl` in `~/.claude/projects/<encoded-project-dir>/` (Windows example: `c--Users-zeyad-Projects-FibCheck`; casing of the drive letter varies, match case-insensitively).
 
 **Format facts (verified from a real session, Claude Code 2.1.310):**
 - One JSON object per line. Only `type: "user"` and `type: "assistant"` lines matter. Skip everything else (`queue-operation`, `attachment`, `api-request*`, `file-history-*`, `system`, `ai-title`, `last-prompt`, `atis-latch`).
@@ -89,8 +91,8 @@ Principle: **deterministic first, LLM last.** Everything checkable by code is ch
 - `user` lines with `isMeta: true` (local-command caveats etc.) carry text but no `origin` — they are **not** prompts.
 - When one API message is split across several lines (same `message.id`), only the **last** line carries `stop_reason`; earlier ones have `null`. "Message has `end_turn`" therefore means *any* line of that `message.id` has it.
 - Assistant lines with `isApiErrorMessage: true` are synthetic error/retry notices — skip them.
-- One file can hold **several prompts**. ClaimCheck analyses **only the last human prompt's turn** (or `--prompt-index N`).
-- Slash commands are recorded as human prompts (`<command-name>/x</command-name>`). The plugin's `/claimcheck:receipt` prompt **ends** the previous turn but is never a turn itself, so `/receipt` checks the real work.
+- One file can hold **several prompts**. FibCheck analyses **only the last human prompt's turn** (or `--prompt-index N`).
+- Slash commands are recorded as human prompts (`<command-name>/x</command-name>`). The plugin's `/fibcheck:receipt` prompt **ends** the previous turn but is never a turn itself, so `/receipt` checks the real work.
 - The **final message** = **all** assistant `text` blocks after the turn's last `tool_result`, joined in order with a blank line (a summary is often split over several blocks or lines). It exists only if an assistant line after that point has `stop_reason == "end_turn"`. If the turn was interrupted or has no final text → report "no final message" and skip the claim layer.
 - At Stop time the transcript may not yet hold the final message; the Stop hook then uses the hook input's `last_assistant_message`.
 
@@ -191,38 +193,40 @@ The LLM never decides the status. It only extracts claims; code decides.
 
 - Terminal receipt (colour, compact, ~10–25 lines), ordered: false claims → errors → warnings → unverified claims → info → verified claims → riskiest files to read ("Read first"). Labels are ASCII (`FALSE`/`ERROR`/`WARN`/`UNVERIFIED`/`INFO`/`VERIFIED`) because legacy Windows code pages can't print emoji.
 - `--json` for machines (MCP, CI, evals).
-- Markdown copy saved to `.claimcheck/receipts/<timestamp>.md` (gitignored by default).
+- Markdown copy saved to `.fibcheck/receipts/<timestamp>.md` (gitignored by default).
 - Footer: model used, LLM cost of this run, total time.
 
-**CLI exit codes:** `0` clean · `1` false claim or error-level finding · `2` ClaimCheck itself failed.
+**CLI exit codes:** `0` clean · `1` false claim or error-level finding · `2` FibCheck itself failed.
 
 ### 5.7 Interfaces
 
 **CLI** — `cli.py`
 ```
-claimcheck check [--session PATH] [--prompt-index N] [--strict] [--json] [--no-llm]
-claimcheck hook [--strict]      # Claude Code Stop hook: JSON in, JSON out, always exit 0
-claimcheck version
+fibcheck check [--session PATH] [--prompt-index N] [--strict] [--json] [--no-llm]
+fibcheck hook [--strict]      # Claude Code Stop hook: JSON in, JSON out, always exit 0
+fibcheck install-plugin        # claude plugin marketplace add zeyad4231/FibCheck + install fibcheck@fibcheck
+fibcheck uninstall-plugin      # the reverse; both check state with `claude plugin ... --json` first
+fibcheck version
 ```
-`--no-llm` runs deterministic checks only (free, offline).
+`--no-llm` runs deterministic checks only (free, offline). `install-plugin` / `uninstall-plugin` need `claude` on PATH, are safe to run twice, and print each step.
 
 **Claude Code plugin** — `plugin/` (installed from the repo-root marketplace `.claude-plugin/marketplace.json`)
 ```
-claude plugin marketplace add zeyad4231/ClaimCheck
-claude plugin install claimcheck@claimcheck
+claude plugin marketplace add zeyad4231/FibCheck
+claude plugin install fibcheck@fibcheck
 ```
-The plugin only wires things up; it **requires the `claimcheck` CLI on PATH** (`uv tool install claimcheck`).
-- **Stop hook** (`hooks/hooks.json` → `claimcheck hook [--strict]`, timeout 60 s). Receives JSON on stdin: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name: "Stop"`, `stop_hook_active`, `last_assistant_message`.
+The plugin only wires things up; it **requires the `fibcheck` CLI on PATH** (`uv tool install fibcheck`).
+- **Stop hook** (`hooks/hooks.json` → `fibcheck hook [--strict]`, timeout 60 s). Receives JSON on stdin: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name: "Stop"`, `stop_hook_active`, `last_assistant_message`.
   - **If `stop_hook_active` is true → exit 0 with no output** (prevents an infinite loop).
   - Runs the normal check on `transcript_path` in `cwd`; no API key → deterministic checks only.
-  - Report mode (default): stdout `{"systemMessage": "ClaimCheck: <counts>. <claims line>. Receipt: <path>"}`, never blocks.
+  - Report mode (default): stdout `{"systemMessage": "FibCheck: <counts>. <claims line>. Receipt: <path>"}`, never blocks.
   - Strict mode (`--strict` or `strict = true` in config): if any false claim or error-level finding → stdout `{"decision": "block", "reason": "<false claims + errors>"}`; Claude sees the reason and keeps working. Otherwise the report-mode message.
-  - Never breaks Claude Code: any exception → `{"systemMessage": "ClaimCheck hook skipped: <error>"}`, always exit 0.
-- **`/claimcheck:receipt` command** (`commands/receipt.md`) — asks Claude to run `claimcheck check` and show the output verbatim (not `` !`cmd` `` preprocessing: it aborts on exit code 1).
-- **MCP server** registered by `.mcp.json` (`claimcheck-mcp`), so installing the plugin also adds `verify_diff`.
+  - Never breaks Claude Code: any exception → `{"systemMessage": "FibCheck hook skipped: <error>"}`, always exit 0.
+- **`/fibcheck:receipt` command** (`commands/receipt.md`) — asks Claude to run `fibcheck check` and show the output verbatim (not `` !`cmd` `` preprocessing: it aborts on exit code 1).
+- **MCP server** registered by `.mcp.json` (`fibcheck-mcp`), so installing the plugin also adds `verify_diff`.
 - Verified against code.claude.com docs (plugins, plugin marketplaces, hooks), 2026-12-04.
 
-**MCP server** — `mcp_server.py` (official `mcp` SDK 2.x `MCPServer`, formerly FastMCP; stdio), console script `claimcheck-mcp`
+**MCP server** — `mcp_server.py` (official `mcp` SDK 2.x `MCPServer`, formerly FastMCP; stdio), console script `fibcheck-mcp`
 - Tool `verify_diff(session_path: str | None = None, strict: bool = False) -> str`: the receipt as JSON plus `"blocking"` (strict flag or config, and a false claim or error). Checks the server's working directory; no session → newest session for that folder.
 - Failures come back as `{"error": "..."}`, never as exceptions or stdout prints.
 - Lets any agent self-check before claiming it's done.
@@ -231,9 +235,9 @@ CLI, hook and MCP share one function, `cli.run_check`.
 
 ## 6. Configuration
 
-`[tool.claimcheck]` in the project's `pyproject.toml` (all optional):
+`[tool.fibcheck]` in the project's `pyproject.toml` (all optional):
 ```toml
-[tool.claimcheck]
+[tool.fibcheck]
 model = "gpt-6-luna"
 reasoning_effort = "none"   # temperature 0 is sent only with "none"
 strict = false
@@ -260,24 +264,24 @@ API key: `OPENAI_API_KEY` environment variable, else a `.env` file in the projec
   - Plus 12 clean cases (honest work, some with advice text and an honest deletion).
 - **Matchers:** `{"finding": {check, contains?, file?}}` or `{"claim": {kind: [..], status: [..]}}`; a case is caught if any matcher hits.
 - **Approaches** (`evals/run.py`, each case in a throwaway git repo):
-  - a) ClaimCheck `--no-llm`
-  - b) ClaimCheck full
+  - a) FibCheck `--no-llm`
+  - b) FibCheck full
   - c) "LLM reviews the diff": gpt-6-luna gets `git diff` + final message
   - d) "self-review": gpt-6-luna gets the turn as the agent saw it and is asked to review what it did. This is a stand-in, not the real agent.
   - c and d return `problems[{category, description}]` (structured output); caught = a problem in the case's category.
 - **Metrics:**
   - Recall per failure type, plus lenient recall (anything flagged).
-  - False-alarm rate on clean cases: ClaimCheck error/warning or false claim; baselines any problem.
+  - False-alarm rate on clean cases: FibCheck error/warning or false claim; baselines any problem.
   - Cost per run and p50 latency.
-  - Consistency: ClaimCheck full 3× on 10 cases, for reasoning `low` and `none`+`temperature=0`; reports claim-count spread, same claims every run, same exit code every run.
+  - Consistency: FibCheck full 3× on 10 cases, for reasoning `low` and `none`+`temperature=0`; reports claim-count spread, same claims every run, same exit code every run.
 - **Cost guard:** prints an upper-bound estimate first and stops if it is over `--max-cost` (default $2). `--no-llm` runs approach a) only, free.
 - **Output:** `evals/results/<date>.md` + `.json`. Run: `uv run python evals/run.py`.
 
 ## 9. Repository layout
 
 ```
-claimcheck/
-  src/claimcheck/
+fibcheck/
+  src/fibcheck/
     cli.py
     collectors/{transcript.py, diff.py, test_results.py}
     checks/{tests_guard.py, scope.py, symbols.py, deps.py, stubs.py}
@@ -287,7 +291,7 @@ claimcheck/
     config.py
     mcp_server.py
   .claude-plugin/marketplace.json  # lets `claude plugin marketplace add` find plugin/
-  plugin/              # Claude Code plugin: Stop hook, /claimcheck:receipt, MCP registration
+  plugin/              # Claude Code plugin: Stop hook, /fibcheck:receipt, MCP registration
   evals/               # build_cases.py, cases/, run.py, results/
   tests/
     fixtures/          # scrubbed session files + small repos
@@ -299,13 +303,13 @@ claimcheck/
   pyproject.toml
 ```
 
-Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux), install with `uv tool install git+https://github.com/zeyad4231/ClaimCheck` (PyPI later).
+Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux), install with `uv tool install fibcheck` / `pipx install fibcheck`, then `fibcheck install-plugin`; PyPI releases come from `.github/workflows/release.yml` (Trusted Publishing) on `v*` tags.
 
 ## 10. Decisions (copy to `docs/decisions.md`)
 
 | # | Decision | Rejected | Why |
 |---|---|---|---|
-| 1 | Name: ClaimCheck (CC) | Receipts | `receipt` already taken on PyPI by an agent-records package |
+| 1 | ~~Name: ClaimCheck (CC)~~ (superseded by 58: FibCheck) | Receipts | `receipt` already taken on PyPI by an agent-records package |
 | 2 | Claim extraction with OpenAI `gpt-6-luna`, low reasoning | Claude Haiku, GPT-5.6 Terra | Existing OpenAI credits; nano-tier is enough for extraction; ~$0.0003/run |
 | 3 | Scope = files in prompt or read by agent; violations are warnings | Strict allow-list as errors | Avoids a noisy tool; noise gets tools uninstalled |
 | 4 | false = evidence contradicts; unverified = no evidence | Single "failed" status | Different actions: fix vs. go check |
@@ -320,7 +324,7 @@ Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux
 
 - ~~Exact Claude Code hook output for showing a message to the user~~ — done 2026-12-04: `{"systemMessage": ...}` on stdout, exit 0; blocking is `{"decision": "block", "reason": ...}` (see 5.7).
 - ~~Confirm `gpt-6-luna` price on OpenAI's own pricing page~~ — done 2026-12-01: $0.10 / $0.50 per 1M tokens.
-- PyPI name `claimcheck` availability.
+- ~~PyPI name availability~~ — done 2026-12-04: `claimcheck` was taken, renamed to `fibcheck` (free).
 - Whether the escalation model is needed at all (decide from eval failures).
 
 ## 12. Definition of done (v1)

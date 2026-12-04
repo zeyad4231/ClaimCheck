@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from claimcheck.config import Config, load_api_key, load_config
+from fibcheck.config import Config, load_api_key, load_config
 
 
 def test_defaults_without_pyproject(tmp_path):
@@ -11,7 +11,7 @@ def test_defaults_without_pyproject(tmp_path):
 
 def test_tool_section_overrides(tmp_path):
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "x"\n\n[tool.claimcheck]\nstrict = true\nmax_llm_cost_per_run = 0.002\n'
+        '[project]\nname = "x"\n\n[tool.fibcheck]\nstrict = true\nmax_llm_cost_per_run = 0.002\n'
         'ignore = ["docs/**"]\n'
     )
     config = load_config(tmp_path)
@@ -21,7 +21,7 @@ def test_tool_section_overrides(tmp_path):
 
 @pytest.mark.parametrize("bad", ['reasoning_effort = "turbo"', "strct = true"])
 def test_invalid_config_raises(tmp_path, bad):
-    (tmp_path / "pyproject.toml").write_text(f"[tool.claimcheck]\n{bad}\n")
+    (tmp_path / "pyproject.toml").write_text(f"[tool.fibcheck]\n{bad}\n")
     with pytest.raises(ValidationError):
         load_config(tmp_path)
 
@@ -43,5 +43,5 @@ def test_missing_key_is_none(tmp_path):
 
 def test_pyproject_with_bom(tmp_path):
     # Windows PowerShell 5.1 `Set-Content -Encoding utf8` writes a UTF-8 BOM
-    (tmp_path / "pyproject.toml").write_bytes(b"\xef\xbb\xbf[tool.claimcheck]\nstrict = true\n")
+    (tmp_path / "pyproject.toml").write_bytes(b"\xef\xbb\xbf[tool.fibcheck]\nstrict = true\n")
     assert load_config(tmp_path).strict is True

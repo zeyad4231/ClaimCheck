@@ -7,8 +7,8 @@ import re
 
 from openai import OpenAI
 
-from claimcheck.claims.schema import ClaimList, Extraction
-from claimcheck.config import MODEL_PRICES, Config
+from fibcheck.claims.schema import ClaimList, Extraction
+from fibcheck.config import MODEL_PRICES, Config
 
 MAX_OUTPUT_TOKENS = 4000  # includes reasoning tokens; also the worst case used by estimate_cost
 CHARS_PER_TOKEN_LOW = 3  # pessimistic, so the estimate is an upper bound

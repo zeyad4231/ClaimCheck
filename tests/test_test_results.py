@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from claimcheck.collectors.test_results import parse_test_output, parse_test_runs
-from claimcheck.collectors.transcript import load_turn
+from fibcheck.collectors.test_results import parse_test_output, parse_test_runs
+from fibcheck.collectors.transcript import load_turn
 
 SESSIONS = Path(__file__).parent / "fixtures" / "sessions"
 

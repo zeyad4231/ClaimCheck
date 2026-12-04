@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from claimcheck.models import ToolCall, ToolResult, Turn
+from fibcheck.models import ToolCall, ToolResult, Turn
 
 WRITE_TOOLS = {"Write", "Edit"}
 READ_TOOLS = {"Read", "Glob", "Grep"}
@@ -67,8 +67,8 @@ def _is_human_prompt(line: dict) -> bool:
 
 
 def _is_receipt_command(line: dict) -> bool:
-    """The plugin's /claimcheck:receipt prompt: it ends a turn but is never analysed as one."""
-    return "<command-name>/claimcheck:receipt</command-name>" in _text_of(line["message"].get("content"))
+    """The plugin's /fibcheck:receipt prompt: it ends a turn but is never analysed as one."""
+    return "<command-name>/fibcheck:receipt</command-name>" in _text_of(line["message"].get("content"))
 
 
 def _add(paths: list[str], value) -> None:

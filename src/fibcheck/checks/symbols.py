@@ -7,7 +7,7 @@ third-party) is resolved in a subprocess running the project's own interpreter, 
 import ast
 from pathlib import Path
 
-from claimcheck.checks._common import (
+from fibcheck.checks._common import (
     added_imports,
     is_local_top,
     local_roots,
@@ -15,7 +15,7 @@ from claimcheck.checks._common import (
     parse_file,
     run_in_project,
 )
-from claimcheck.models import Changes, Finding, Turn
+from fibcheck.models import Changes, Finding, Turn
 
 CHECK = "symbols"
 
@@ -40,7 +40,7 @@ for mod, name in items:
         out.append("missing_module")
     except BaseException:
         out.append("unknown")
-print("__CLAIMCHECK__" + json.dumps(out))
+print("__FIBCHECK__" + json.dumps(out))
 """
 
 

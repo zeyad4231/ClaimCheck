@@ -1,8 +1,8 @@
 from conftest import write
 
-from claimcheck.checks import symbols
-from claimcheck.collectors.diff import collect_changes
-from claimcheck.models import Turn
+from fibcheck.checks import symbols
+from fibcheck.collectors.diff import collect_changes
+from fibcheck.models import Turn
 
 NEW_CODE = """\
 import json

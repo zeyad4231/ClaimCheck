@@ -12,8 +12,8 @@ dist/
 .ruff_cache/
 .pytest_cache/
 
-# ClaimCheck output (receipts)
-.claimcheck/
+# FibCheck output (receipts)
+.fibcheck/
 
 # Secrets
 .env

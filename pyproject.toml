@@ -1,7 +1,7 @@
 [project]
-name = "claimcheck"
-version = "0.2.0"
-description = "Verify a coding agent's claims against the session transcript and git diff."
+name = "fibcheck"
+version = "0.3.0"
+description = "FibCheck: catch your coding agent's fibs. Verifies what a coding agent claimed against the session transcript and git diff."
 readme = "README.md"
 authors = [
     { name = "zeyad4231", email = "zeyadhelmi5@gmail.com" }
@@ -16,9 +16,14 @@ dependencies = [
     "typer>=0.29.3",
 ]
 
+[project.urls]
+Homepage = "https://github.com/zeyad4231/FibCheck"
+Changelog = "https://github.com/zeyad4231/FibCheck/blob/main/CHANGELOG.md"
+Issues = "https://github.com/zeyad4231/FibCheck/issues"
+
 [project.scripts]
-claimcheck = "claimcheck.cli:app"
-claimcheck-mcp = "claimcheck.mcp_server:main"
+fibcheck = "fibcheck.cli:app"
+fibcheck-mcp = "fibcheck.mcp_server:main"
 
 [build-system]
 requires = ["uv_build>=0.12.15,<0.13.0"]

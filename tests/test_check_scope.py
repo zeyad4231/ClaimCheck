@@ -1,8 +1,8 @@
 from conftest import write
 
-from claimcheck.checks import scope
-from claimcheck.collectors.diff import collect_changes
-from claimcheck.models import ToolCall, Turn
+from fibcheck.checks import scope
+from fibcheck.collectors.diff import collect_changes
+from fibcheck.models import ToolCall, Turn
 
 
 def call(i, name, **inp):

@@ -1,12 +1,12 @@
 {
-  "name": "claimcheck",
+  "name": "fibcheck",
   "owner": { "name": "zeyad4231" },
-  "description": "ClaimCheck: verify what your coding agent claimed against what it actually did.",
+  "description": "FibCheck: catch your coding agent's fibs.",
   "plugins": [
     {
-      "name": "claimcheck",
+      "name": "fibcheck",
       "source": "./plugin",
-      "description": "Stop hook, /claimcheck:receipt and the verify_diff MCP tool. Requires the claimcheck CLI on PATH."
+      "description": "Stop hook, /fibcheck:receipt and the verify_diff MCP tool. Requires the fibcheck CLI on PATH."
     }
   ]
 }

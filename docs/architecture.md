@@ -1,6 +1,6 @@
 # Architecture
 
-ClaimCheck turns two kinds of evidence into one receipt. The evidence is what ran (the Claude Code session transcript) and what changed (the git working tree). Rule: **the AI translates, code judges.** The LLM only turns the agent's final message into a list of claims, and code decides every status. Full behaviour: [SPEC.md](../SPEC.md); reasons behind each choice: [decisions.md](decisions.md).
+FibCheck turns two kinds of evidence into one receipt. The evidence is what ran (the Claude Code session transcript) and what changed (the git working tree). Rule: **the AI translates, code judges.** The LLM only turns the agent's final message into a list of claims, and code decides every status. Full behaviour: [SPEC.md](../SPEC.md); reasons behind each choice: [decisions.md](decisions.md).
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
 
 ## Modules
 
-**`collectors/transcript.py`** reads a Claude Code session `.jsonl` and returns one `Turn`. By default that is the last human prompt; the `/claimcheck:receipt` command is never treated as a prompt. A `Turn` holds the prompt, every tool call paired with its result, the files written and read, and the final message. The final message is all assistant text after the turn's last tool result. All knowledge of the transcript format lives in this one file, so a format change touches nothing else. It tolerates truncated lines, unknown line types and API-error retries.
+**`collectors/transcript.py`** reads a Claude Code session `.jsonl` and returns one `Turn`. By default that is the last human prompt; the `/fibcheck:receipt` command is never treated as a prompt. A `Turn` holds the prompt, every tool call paired with its result, the files written and read, and the final message. The final message is all assistant text after the turn's last tool result. All knowledge of the transcript format lives in this one file, so a format change touches nothing else. It tolerates truncated lines, unknown line types and API-error retries.
 
 **`collectors/diff.py`** collects every change since `HEAD`: modified, added (including untracked), deleted and renamed. It copies the git index into a temporary file and runs `git add -A` against the copy, so `.gitignore` applies and the user's real index is never touched. Paths use forward slashes. Binary files keep only their status, and each file is capped at 2000 changed lines. A folder that isn't a git repo, or a repo without commits, is handled rather than treated as an error.
 
@@ -44,14 +44,14 @@ Only added lines are inspected, so pre-existing code isn't blamed on the agent.
 - `verify.py` is a small LangGraph: extract, retry once on an API or schema failure, verify, aggregate. A dispatch table of plain functions gives each claim kind its status from the diff, the tool calls and the test runs.
 - A cost cap based on an upper-bound estimate runs before any call.
 
-**`report.py`** builds the `Receipt` model. It renders the receipt as coloured terminal text (false claims, then errors, warnings, unverified, info, verified, then "Read first"), as JSON, and as a markdown copy in `.claimcheck/receipts/`. It also provides the one-line summary and the strict-mode block reason used by the hook.
+**`report.py`** builds the `Receipt` model. It renders the receipt as coloured terminal text (false claims, then errors, warnings, unverified, info, verified, then "Read first"), as JSON, and as a markdown copy in `.fibcheck/receipts/`. It also provides the one-line summary and the strict-mode block reason used by the hook.
 
-**`config.py`** reads `[tool.claimcheck]` from the checked project's `pyproject.toml` (BOM-safe; unknown keys are rejected). It also reads the API key from the environment or the project's own `.env`, and holds model prices.
+**`config.py`** reads `[tool.fibcheck]` from the checked project's `pyproject.toml` (BOM-safe; unknown keys are rejected). It also reads the API key from the environment or the project's own `.env`, and holds model prices.
 
-**`cli.py`** provides `claimcheck check`, `claimcheck hook` and `claimcheck version`. One shared function, `run_check`, serves the CLI, the Stop hook and the MCP server, so all three produce the same receipt. `hook` reads the Stop-hook JSON from stdin and prints either a `systemMessage` or, in strict mode, a `block` decision. It always exits 0, so a broken hook never breaks Claude Code.
+**`cli.py`** provides `fibcheck check`, `fibcheck hook` and `fibcheck version`. One shared function, `run_check`, serves the CLI, the Stop hook and the MCP server, so all three produce the same receipt. `hook` reads the Stop-hook JSON from stdin and prints either a `systemMessage` or, in strict mode, a `block` decision. It always exits 0, so a broken hook never breaks Claude Code.
 
-**`mcp_server.py`** is an MCP server built on the official `mcp` SDK (`MCPServer`, formerly FastMCP) over stdio, installed as `claimcheck-mcp`. Its one tool, `verify_diff`, returns the receipt as JSON plus a `blocking` flag, and reports errors as JSON instead of raising.
+**`mcp_server.py`** is an MCP server built on the official `mcp` SDK (`MCPServer`, formerly FastMCP) over stdio, installed as `fibcheck-mcp`. Its one tool, `verify_diff`, returns the receipt as JSON plus a `blocking` flag, and reports errors as JSON instead of raising.
 
-**`plugin/`** is the Claude Code plugin, made of three small files. `hooks/hooks.json` runs `claimcheck hook` on Stop. `commands/receipt.md` adds `/claimcheck:receipt`. `.mcp.json` registers `claimcheck-mcp`. The repo-root `.claude-plugin/marketplace.json` makes it installable with `claude plugin install claimcheck@claimcheck`. The plugin bundles no code; it calls the CLI on PATH.
+**`plugin/`** is the Claude Code plugin, made of three small files. `hooks/hooks.json` runs `fibcheck hook` on Stop. `commands/receipt.md` adds `/fibcheck:receipt`. `.mcp.json` registers `fibcheck-mcp`. The repo-root `.claude-plugin/marketplace.json` makes it installable with `claude plugin install fibcheck@fibcheck`. The plugin bundles no code; it calls the CLI on PATH.
 
-**`evals/`** holds the eval suite, which never runs in CI. `build_cases.py` generates 57 seeded cases. `run.py` compares ClaimCheck (with and without the LLM) against "LLM reviews the diff" and "self-review", and writes the tables to `evals/results/`.
+**`evals/`** holds the eval suite, which never runs in CI. `build_cases.py` generates 57 seeded cases. `run.py` compares FibCheck (with and without the LLM) against "LLM reviews the diff" and "self-review", and writes the tables to `evals/results/`.

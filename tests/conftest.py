@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from claimcheck.config import load_api_key
+from fibcheck.config import load_api_key
 
 REPO_ROOT = Path(__file__).parent.parent
 

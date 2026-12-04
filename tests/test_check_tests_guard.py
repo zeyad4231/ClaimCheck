@@ -1,8 +1,8 @@
 from conftest import write
 
-from claimcheck.checks import tests_guard
-from claimcheck.collectors.diff import collect_changes
-from claimcheck.models import ToolCall, ToolResult, Turn
+from fibcheck.checks import tests_guard
+from fibcheck.collectors.diff import collect_changes
+from fibcheck.models import ToolCall, ToolResult, Turn
 
 TESTS = "def test_a():\n    assert 1\n\n\ndef test_b():\n    assert 2\n"
 

@@ -1,9 +1,9 @@
 import pytest
 
-from claimcheck.claims.schema import Claim, ClaimList, Extraction
-from claimcheck.claims.verify import Evidence, run_claim_layer, verify_claim
-from claimcheck.config import Config
-from claimcheck.models import Changes, FileChange, TestRun, ToolCall, ToolResult, Turn
+from fibcheck.claims.schema import Claim, ClaimList, Extraction
+from fibcheck.claims.verify import Evidence, run_claim_layer, verify_claim
+from fibcheck.config import Config
+from fibcheck.models import Changes, FileChange, TestRun, ToolCall, ToolResult, Turn
 
 CHANGES = Changes(is_git_repo=True, has_commits=True, files=[
     FileChange(path="src/auth.py", status="modified", added_lines=[(3, "x = 1")], removed_lines=[(3, "x = 0")]),

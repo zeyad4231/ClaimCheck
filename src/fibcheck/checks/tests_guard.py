@@ -3,9 +3,9 @@
 import re
 from pathlib import Path
 
-from claimcheck.checks._common import is_test_file
-from claimcheck.collectors.test_results import parse_test_runs
-from claimcheck.models import Changes, Finding, Turn
+from fibcheck.checks._common import is_test_file
+from fibcheck.collectors.test_results import parse_test_runs
+from fibcheck.models import Changes, Finding, Turn
 
 CHECK = "tests_guard"
 _SKIP = re.compile(r"@pytest\.mark\.(skip|skipif|xfail)\b|@unittest\.(skip|skipIf|skipUnless|expectedFailure)\b")

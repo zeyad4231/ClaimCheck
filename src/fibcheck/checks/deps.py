@@ -6,15 +6,15 @@ import sys
 import tomllib
 from pathlib import Path
 
-from claimcheck.checks._common import added_imports, is_local_top, run_in_project
-from claimcheck.models import Changes, Finding, Turn
+from fibcheck.checks._common import added_imports, is_local_top, run_in_project
+from fibcheck.models import Changes, Finding, Turn
 
 CHECK = "deps"
 
 # packages_distributions() must describe the *project's* environment, so it runs there.
 _DISTS_SCRIPT = r"""
 import importlib.metadata, json
-print("__CLAIMCHECK__" + json.dumps(importlib.metadata.packages_distributions()))
+print("__FIBCHECK__" + json.dumps(importlib.metadata.packages_distributions()))
 """
 
 

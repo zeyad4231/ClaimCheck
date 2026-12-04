@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from claimcheck.collectors.diff import MAX_LINES_PER_FILE, collect_changes
+from fibcheck.collectors.diff import MAX_LINES_PER_FILE, collect_changes
 
 
 def git(repo, *args):

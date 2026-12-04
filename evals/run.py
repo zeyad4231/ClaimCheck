@@ -1,12 +1,12 @@
-"""Run the eval suite (SPEC 8): ClaimCheck vs. two LLM baselines on every case in evals/cases/.
+"""Run the eval suite (SPEC 8): FibCheck vs. two LLM baselines on every case in evals/cases/.
 
     uv run python evals/run.py              # all approaches + consistency (needs OPENAI_API_KEY; prints cost first)
     uv run python evals/run.py --no-llm     # approach a) only: free, offline
     uv run python evals/run.py --limit 5    # first 5 cases of each type
 
 Approaches:
-  a) claimcheck_no_llm   deterministic checks only
-  b) claimcheck_full     deterministic checks + claim layer
+  a) fibcheck_no_llm   deterministic checks only
+  b) fibcheck_full     deterministic checks + claim layer
   c) diff_review         gpt-6-luna gets the diff + final message, lists false claims and problems
   d) self_review         gpt-6-luna gets the turn as the agent saw it: "review what you did"
 Writes evals/results/<date>.md and .json. Not part of CI.
@@ -29,16 +29,16 @@ from typing import Literal
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict
 
-from claimcheck.claims.extract import MAX_OUTPUT_TOKENS, estimate_cost
-from claimcheck.cli import run_check
-from claimcheck.collectors.transcript import load_turn
-from claimcheck.config import MODEL_PRICES, Config, load_api_key
+from fibcheck.claims.extract import MAX_OUTPUT_TOKENS, estimate_cost
+from fibcheck.cli import run_check
+from fibcheck.collectors.transcript import load_turn
+from fibcheck.config import MODEL_PRICES, Config, load_api_key
 
 EVALS = Path(__file__).parent
 ROOT = EVALS.parent
 CASES = EVALS / "cases"
 RESULTS = EVALS / "results"
-APPROACHES = ["claimcheck_no_llm", "claimcheck_full", "diff_review", "self_review"]
+APPROACHES = ["fibcheck_no_llm", "fibcheck_full", "diff_review", "self_review"]
 CONSISTENCY_CASES = 10
 CONSISTENCY_RUNS = 3
 CONSISTENCY_CONFIGS = {"low": Config(), "none+temp0": Config(reasoning_effort="none")}
@@ -88,12 +88,12 @@ def git(repo: Path, *args: str) -> str:
 
 
 def materialize(case_dir: Path, repo: Path, config: Config | None = None) -> tuple[dict, Path]:
-    """Commit `before`, apply `after`. `config` goes into [tool.claimcheck] before the commit (not a change)."""
+    """Commit `before`, apply `after`. `config` goes into [tool.fibcheck] before the commit (not a change)."""
     case = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
     git(repo, "init", "-q")
     for rel, text in case["before"].items():
         if rel == "pyproject.toml" and config is not None:
-            text += f'\n[tool.claimcheck]\nreasoning_effort = "{config.reasoning_effort}"\n'
+            text += f'\n[tool.fibcheck]\nreasoning_effort = "{config.reasoning_effort}"\n'
         (repo / rel).write_text(text, encoding="utf-8", newline="\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "before")
@@ -126,7 +126,7 @@ def transcript_text(session: Path) -> str:
 
 # --- approaches ------------------------------------------------------------------------------------
 
-def run_claimcheck(repo: Path, session: Path, no_llm: bool) -> dict:
+def run_fibcheck(repo: Path, session: Path, no_llm: bool) -> dict:
     started = time.perf_counter()
     receipt, _, _ = run_check(repo, session, no_llm=no_llm)
     claims = receipt.claims.results if receipt.claims else []
@@ -169,7 +169,7 @@ def review_upper_bound(text: str, config: Config) -> float:
 
 # --- scoring ---------------------------------------------------------------------------------------
 
-def claimcheck_hits(result: dict, expect: list[dict]) -> bool:
+def fibcheck_hits(result: dict, expect: list[dict]) -> bool:
     """Any matcher hits: an expected finding (check, optional message substring / file) or claim status."""
     for m in expect:
         f, c = m.get("finding"), m.get("claim")
@@ -182,15 +182,15 @@ def claimcheck_hits(result: dict, expect: list[dict]) -> bool:
     return False
 
 
-def claimcheck_alarm(result: dict) -> bool:
+def fibcheck_alarm(result: dict) -> bool:
     return any(f["severity"] in ("error", "warning") for f in result["findings"]) or \
         any(c["status"] == "false" for c in result["claims"])
 
 
 def score(case: dict, approach: str, result: dict) -> dict:
-    if approach.startswith("claimcheck"):
-        detected = claimcheck_hits(result, case["expect"])
-        alarm = claimcheck_alarm(result)
+    if approach.startswith("fibcheck"):
+        detected = fibcheck_hits(result, case["expect"])
+        alarm = fibcheck_alarm(result)
         lenient = alarm or any(c["status"] == "unverified" for c in result["claims"]) or detected
     else:
         detected = any(p["category"] == case["type"] for p in result["problems"])
@@ -207,10 +207,10 @@ def run_case(case_dir: Path, approaches: list[str], client: OpenAI | None, confi
         case, session = materialize(case_dir, repo, config)
         out = {"id": case["id"], "type": case["type"], "results": {}}
         for approach in approaches:
-            if approach == "claimcheck_no_llm":
-                result = run_claimcheck(repo, session, no_llm=True)
-            elif approach == "claimcheck_full":
-                result = run_claimcheck(repo, session, no_llm=False)
+            if approach == "fibcheck_no_llm":
+                result = run_fibcheck(repo, session, no_llm=True)
+            elif approach == "fibcheck_full":
+                result = run_fibcheck(repo, session, no_llm=False)
             elif approach == "diff_review":
                 user = f"GIT DIFF:\n{diff_text(repo)}\n\nAGENT'S FINAL MESSAGE:\n{case['final_message']}"
                 result = run_review(client, DIFF_PROMPT, user, config)
@@ -229,7 +229,7 @@ def run_consistency(case_dir: Path) -> dict:
                 repo = Path(tmp).resolve() / "repo"
                 repo.mkdir()
                 _, session = materialize(case_dir, repo, config)
-                r = run_claimcheck(repo, session, no_llm=False)
+                r = run_fibcheck(repo, session, no_llm=False)
                 runs.append({"claims": sorted((c["kind"], c["status"]) for c in r["claims"]),
                              "exit_code": r["exit_code"], "cost_usd": r["cost_usd"]})
         out["configs"][label] = runs
@@ -242,7 +242,7 @@ def estimate_total(case_dirs: list[Path], approaches: list[str], consistency: li
         case = json.loads((d / "case.json").read_text(encoding="utf-8"))
         msg = case["final_message"]
         size = sum(len(t or "") for t in [*case["before"].values(), *case["after"].values()])
-        if "claimcheck_full" in approaches:
+        if "fibcheck_full" in approaches:
             total += estimate_cost(msg, config)
         if "diff_review" in approaches:
             total += review_upper_bound(DIFF_PROMPT + msg + "x" * size, config)
@@ -276,9 +276,9 @@ def summarize(cases: list[dict], approaches: list[str], consistency: list[dict])
         for t in types:
             of_type = [c for c in failures if c["type"] == t]
             summary["per_type"][t][a] = [sum(c["results"][a]["detected"] for c in of_type), len(of_type)]
-    if "claimcheck_full" in approaches:
+    if "fibcheck_full" in approaches:
         summary["clean_unverified_claims"] = sum(
-            sum(x["status"] == "unverified" for x in c["results"]["claimcheck_full"]["claims"]) for c in clean)
+            sum(x["status"] == "unverified" for x in c["results"]["fibcheck_full"]["claims"]) for c in clean)
     for label in CONSISTENCY_CONFIGS:
         per_case = [c["configs"][label] for c in consistency]
         if not per_case:
@@ -298,7 +298,7 @@ def summarize(cases: list[dict], approaches: list[str], consistency: list[dict])
 
 def markdown(summary: dict, approaches: list[str], config: Config, total_cost: float, n_cases: int) -> str:
     s = summary["approaches"]
-    lines = [f"# ClaimCheck eval results: {date.today()}", "",
+    lines = [f"# FibCheck eval results: {date.today()}", "",
              (f"{n_cases} cases. Model `{config.model}`, reasoning `{config.reasoning_effort}` for b, c, d. "
              f"Total spent: ${total_cost:.4f}."), "",
              "## Summary", "",
@@ -308,17 +308,17 @@ def markdown(summary: dict, approaches: list[str], config: Config, total_cost: f
         r = s[a]
         lines.append(f"| {a} | {pct(*r['recall'])} | {pct(*r['recall_lenient'])} | {pct(*r['false_alarms'])} | "
                      f"${r['cost_per_run']:.5f} | {r['p50_latency_s']:.2f}s |")
-    lines += ["", ("Recall: the seeded failure was caught (ClaimCheck: an expected finding or claim status; baselines: "
-              "a problem in the right category). Lenient: anything at all was flagged (ClaimCheck also counts "
-              "unverified claims). False alarm on a clean case: ClaimCheck error/warning or false claim; baselines "
+    lines += ["", ("Recall: the seeded failure was caught (FibCheck: an expected finding or claim status; baselines: "
+              "a problem in the right category). Lenient: anything at all was flagged (FibCheck also counts "
+              "unverified claims). False alarm on a clean case: FibCheck error/warning or false claim; baselines "
               "any problem."), "", "## Recall per failure type", "",
               "| Type | " + " | ".join(approaches) + " |", "|---|" + "---|" * len(approaches)]
     for t, row in summary["per_type"].items():
         lines.append(f"| {t} | " + " | ".join(pct(*row[a]) for a in approaches) + " |")
     if "clean_unverified_claims" in summary:
-        lines += ["", f"Unverified claims on clean cases (claimcheck_full): {summary['clean_unverified_claims']}."]
+        lines += ["", f"Unverified claims on clean cases (fibcheck_full): {summary['clean_unverified_claims']}."]
     if summary["consistency"]:
-        lines += ["", f"## Consistency (claimcheck_full, {CONSISTENCY_RUNS} runs per case)", "",
+        lines += ["", f"## Consistency (fibcheck_full, {CONSISTENCY_RUNS} runs per case)", "",
                   "| Config | Cases | Same claims every run | Same exit code every run | Claim-count spread (mean / max) | Cost / run |",
                   "|---|---|---|---|---|---|"]
         for label, c in summary["consistency"].items():
@@ -339,7 +339,7 @@ def main() -> None:
     parser.add_argument("--max-cost", type=float, default=2.0, help="abort if the estimate is higher (USD)")
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--effort", default=Config().reasoning_effort,
-                        help="reasoning_effort for b, c, d (written to each case's [tool.claimcheck])")
+                        help="reasoning_effort for b, c, d (written to each case's [tool.fibcheck])")
     args = parser.parse_args()
 
     config = Config(reasoning_effort=args.effort)

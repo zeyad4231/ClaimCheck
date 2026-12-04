@@ -2,7 +2,7 @@
 
 import re
 
-from claimcheck.models import TestRun, Turn
+from fibcheck.models import TestRun, Turn
 
 SHELL_TOOLS = {"Bash", "PowerShell"}
 _TEST_COMMAND = re.compile(r"\bpytest\b|-m\s+unittest\b")

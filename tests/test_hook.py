@@ -3,7 +3,7 @@ import json
 from test_cli_check import SESSION, dirty_repo
 from typer.testing import CliRunner
 
-from claimcheck.cli import app
+from fibcheck.cli import app
 
 runner = CliRunner()
 
@@ -29,8 +29,8 @@ def test_report_mode_shows_summary_never_blocks(make_repo, monkeypatch):
     repo = dirty_repo(make_repo, monkeypatch)
     out = run_hook(payload(repo))
     assert "decision" not in out
-    assert out["systemMessage"].startswith("ClaimCheck: 1 error(s), 3 warning(s).")
-    assert ".claimcheck" in out["systemMessage"]
+    assert out["systemMessage"].startswith("FibCheck: 1 error(s), 3 warning(s).")
+    assert ".fibcheck" in out["systemMessage"]
 
 
 def test_strict_flag_blocks_with_reason(make_repo, monkeypatch):
@@ -42,7 +42,7 @@ def test_strict_flag_blocks_with_reason(make_repo, monkeypatch):
 
 def test_strict_from_config_blocks(make_repo, monkeypatch):
     repo = dirty_repo(make_repo, monkeypatch)
-    (repo / "pyproject.toml").write_text("[tool.claimcheck]\nstrict = true\n", encoding="utf-8")
+    (repo / "pyproject.toml").write_text("[tool.fibcheck]\nstrict = true\n", encoding="utf-8")
     assert run_hook(payload(repo))["decision"] == "block"
 
 
@@ -58,7 +58,7 @@ def test_last_assistant_message_used_when_transcript_lags(make_repo, monkeypatch
     lagging = tmp_path / "lag.jsonl"
     lagging.write_text(json.dumps({"type": "user", "origin": {"kind": "human"}, "message": {"content": "Hi"}}))
     seen = []
-    monkeypatch.setattr("claimcheck.cli.build_receipt", lambda s, turn, *a, **k: seen.append(turn.final_message))
+    monkeypatch.setattr("fibcheck.cli.build_receipt", lambda s, turn, *a, **k: seen.append(turn.final_message))
     run_hook({**payload(repo, lagging), "last_assistant_message": "Done, tests pass."})
     assert seen == ["Done, tests pass."]
 
@@ -66,4 +66,4 @@ def test_last_assistant_message_used_when_transcript_lags(make_repo, monkeypatch
 def test_broken_input_never_crashes(make_repo, monkeypatch, tmp_path):
     repo = dirty_repo(make_repo, monkeypatch)
     for bad in [payload(repo, tmp_path / "missing.jsonl"), "{not json", {"cwd": str(repo)}]:
-        assert run_hook(bad)["systemMessage"].startswith("ClaimCheck hook skipped:")
+        assert run_hook(bad)["systemMessage"].startswith("FibCheck hook skipped:")

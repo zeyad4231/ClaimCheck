@@ -1,6 +1,32 @@
 # Changelog
 
-All notable changes to ClaimCheck. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
+All notable changes to FibCheck (called ClaimCheck before v0.3.0; older entries keep the old names). Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
+
+## [0.3.0] - 2026-12-05
+
+### Breaking: renamed ClaimCheck → FibCheck
+`claimcheck` is taken on PyPI, and several similar tools use the name. Tagline: *FibCheck: catch your coding agent's fibs.*
+
+| Before (≤ 0.2.0) | Now |
+|---|---|
+| `pip/uv` package `claimcheck` (GitHub only) | `fibcheck` on PyPI |
+| `claimcheck`, `claimcheck-mcp` | `fibcheck`, `fibcheck-mcp` |
+| Python module `claimcheck` | `fibcheck` |
+| Plugin `claimcheck@claimcheck`, `/claimcheck:receipt` | `fibcheck@fibcheck`, `/fibcheck:receipt` |
+| `[tool.claimcheck]` | `[tool.fibcheck]` |
+| `.claimcheck/receipts/` | `.fibcheck/receipts/` |
+| github.com/zeyad4231/ClaimCheck | github.com/zeyad4231/FibCheck (old URL redirects) |
+
+To upgrade:
+1. Remove the old plugin and CLI: `claude plugin uninstall claimcheck@claimcheck`, `claude plugin marketplace remove claimcheck`, `uv tool uninstall claimcheck`.
+2. Install the new ones: `uv tool install fibcheck`, then `fibcheck install-plugin`.
+3. Rename `[tool.claimcheck]` to `[tool.fibcheck]` in your projects. Old `.claimcheck/` folders can be deleted.
+
+### Added
+- Published on PyPI (`uv tool install fibcheck` / `pipx install fibcheck`).
+- `fibcheck install-plugin` and `fibcheck uninstall-plugin`: set up or remove the Claude Code plugin in one command; safe to run twice.
+- Release workflow (`.github/workflows/release.yml`): `v*` tags are tested, built with `uv build` and published to PyPI with Trusted Publishing (no stored tokens); a tag that doesn't match the version is rejected.
+- `[project.urls]` for the PyPI page; README links are absolute, so they work on PyPI.
 
 ## [0.2.0] - 2026-12-04
 
@@ -36,4 +62,5 @@ All notable changes to ClaimCheck. Format based on [Keep a Changelog](https://ke
 - Claim layer: OpenAI structured-output extraction, LangGraph verify graph with one retry, cost cap, `--no-llm` mode.
 - `[tool.claimcheck]` configuration, API key from the environment or the project's `.env`.
 
-[0.2.0]: https://github.com/zeyad4231/ClaimCheck/releases/tag/v0.2.0
+[0.3.0]: https://github.com/zeyad4231/FibCheck/releases/tag/v0.3.0
+[0.2.0]: https://github.com/zeyad4231/FibCheck/releases/tag/v0.2.0

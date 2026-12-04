@@ -5,18 +5,18 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer  # FastMCP, renamed in mcp 2.x
 
-from claimcheck.cli import blocks, run_check
-from claimcheck.collectors.transcript import find_latest_session
+from fibcheck.cli import blocks, run_check
+from fibcheck.collectors.transcript import find_latest_session
 
-mcp = MCPServer("claimcheck")
+mcp = MCPServer("fibcheck")
 
 
 @mcp.tool()
 def verify_diff(session_path: str | None = None, strict: bool = False) -> str:
     """Verify the current turn of a Claude Code session against the git diff in the working directory.
 
-    Returns the ClaimCheck receipt as JSON. `blocking` is true when strict mode (argument or
-    [tool.claimcheck] strict) is on and there is a false claim or an error-level finding.
+    Returns the FibCheck receipt as JSON. `blocking` is true when strict mode (argument or
+    [tool.fibcheck] strict) is on and there is a false claim or an error-level finding.
     """
     try:
         cwd = Path.cwd()

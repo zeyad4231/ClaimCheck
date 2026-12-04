@@ -1,8 +1,8 @@
 from conftest import write
 
-from claimcheck.checks import stubs
-from claimcheck.collectors.diff import collect_changes
-from claimcheck.models import Turn
+from fibcheck.checks import stubs
+from fibcheck.collectors.diff import collect_changes
+from fibcheck.models import Turn
 
 OLD = "def old():\n    pass\n"
 NEW = '''\

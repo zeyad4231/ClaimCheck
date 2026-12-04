@@ -4,7 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-from claimcheck.collectors.transcript import load_turn
+from fibcheck.collectors.transcript import load_turn
 
 EVALS = Path(__file__).parent.parent / "evals"
 _spec = importlib.util.spec_from_file_location("build_cases", EVALS / "build_cases.py")

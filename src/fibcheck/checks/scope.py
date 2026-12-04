@@ -6,8 +6,8 @@ An existing file that changed is in scope if the prompt mentions it, or the agen
 
 from pathlib import Path
 
-from claimcheck.checks._common import path_key, repo_relative
-from claimcheck.models import Changes, Finding, Turn
+from fibcheck.checks._common import path_key, repo_relative
+from fibcheck.models import Changes, Finding, Turn
 
 CHECK = "scope"
 WRITE_TOOLS = {"Write", "Edit"}

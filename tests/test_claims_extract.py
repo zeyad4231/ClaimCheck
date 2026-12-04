@@ -4,16 +4,16 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from claimcheck.claims.extract import (
+from fibcheck.claims.extract import (
     MAX_OUTPUT_TOKENS,
     SYSTEM_PROMPT,
     build_request,
     estimate_cost,
     extract_claims,
 )
-from claimcheck.claims.schema import Claim, ClaimList
-from claimcheck.collectors.transcript import load_turn
-from claimcheck.config import Config
+from fibcheck.claims.schema import Claim, ClaimList
+from fibcheck.collectors.transcript import load_turn
+from fibcheck.config import Config
 
 SESSION = Path(__file__).parent / "fixtures" / "sessions" / "two_prompts.jsonl"
 CLAIMS = ClaimList(claims=[Claim(quote="All 4 tests pass.", kind="tests_pass", subject=None)])
