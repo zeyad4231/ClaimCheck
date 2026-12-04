@@ -169,6 +169,30 @@ def render_terminal(receipt: Receipt) -> str:
     return "\n".join(_lines(receipt, style))
 
 
+def summary_line(receipt: Receipt, saved: Path) -> str:
+    """One line for the Stop hook's systemMessage."""
+    results = receipt.claims.results if receipt.claims else []
+    counts = [
+        (sum(r.status == "false" for r in results), "false claim(s)"),
+        (sum(f.severity == "error" for f in receipt.findings), "error(s)"),
+        (sum(f.severity == "warning" for f in receipt.findings), "warning(s)"),
+        (sum(r.status == "unverified" for r in results), "unverified claim(s)"),
+    ]
+    found = ", ".join(f"{n} {label}" for n, label in counts if n) or "no problems found"
+    return f"ClaimCheck: {found}. {_claims_line(receipt)}. Receipt: {saved}"
+
+
+def problems_text(receipt: Receipt) -> str:
+    """Block reason for strict mode: only what Claude must fix (false claims, errors)."""
+    def plain(text: str, colour: str) -> str:
+        return text
+    results = receipt.claims.results if receipt.claims else []
+    lines = _claim_block("false", [r for r in results if r.status == "false"], plain)
+    lines += _finding_block("error", [f for f in receipt.findings if f.severity == "error"], plain)
+    return "ClaimCheck strict mode found problems. Fix them, or correct your summary, before finishing:\n" + \
+        "\n".join(line for line in lines if line)
+
+
 def render_markdown(receipt: Receipt) -> str:
     lines = _lines(receipt, lambda text, colour: f"**{text}**")
     lines[0] = "# ClaimCheck receipt"

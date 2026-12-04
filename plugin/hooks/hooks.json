@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "claimcheck hook", "timeout": 60 }
+        ]
+      }
+    ]
+  }
+}

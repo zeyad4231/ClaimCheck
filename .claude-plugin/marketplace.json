@@ -1,0 +1,12 @@
+{
+  "name": "claimcheck",
+  "owner": { "name": "zeyad4231" },
+  "description": "ClaimCheck: verify what your coding agent claimed against what it actually did.",
+  "plugins": [
+    {
+      "name": "claimcheck",
+      "source": "./plugin",
+      "description": "Stop hook, /claimcheck:receipt and the verify_diff MCP tool. Requires the claimcheck CLI on PATH."
+    }
+  ]
+}

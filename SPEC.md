@@ -2,7 +2,7 @@
 
 > After your coding agent says "done", ClaimCheck tells you what it **actually** did, what it **claimed**, and which changes you must read before committing.
 
-Status: draft v1 · Owner: Zeyad · Last updated: 2026-11-02
+Status: draft v1 · Owner: Zeyad · Last updated: 2026-12-04
 
 ---
 
@@ -90,7 +90,9 @@ Principle: **deterministic first, LLM last.** Everything checkable by code is ch
 - When one API message is split across several lines (same `message.id`), only the **last** line carries `stop_reason`; earlier ones have `null`. "Message has `end_turn`" therefore means *any* line of that `message.id` has it.
 - Assistant lines with `isApiErrorMessage: true` are synthetic error/retry notices — skip them.
 - One file can hold **several prompts**. ClaimCheck analyses **only the last human prompt's turn** (or `--prompt-index N`).
-- The **final message** = the last assistant `text` block of that turn whose message has `stop_reason == "end_turn"`. If the turn was interrupted or has no final text → report "no final message" and skip the claim layer.
+- Slash commands are recorded as human prompts (`<command-name>/x</command-name>`). The plugin's `/claimcheck:receipt` prompt **ends** the previous turn but is never a turn itself, so `/receipt` checks the real work.
+- The **final message** = **all** assistant `text` blocks after the turn's last `tool_result`, joined in order with a blank line (a summary is often split over several blocks or lines). It exists only if an assistant line after that point has `stop_reason == "end_turn"`. If the turn was interrupted or has no final text → report "no final message" and skip the claim layer.
+- At Stop time the transcript may not yet hold the final message; the Stop hook then uses the hook input's `last_assistant_message`.
 
 **Output:** `Turn` model — prompt text, ordered list of `ToolCall {id, name, input, result: {stdout, stderr, is_error, interrupted}}`, files written, files read, final message text.
 
@@ -138,7 +140,7 @@ Price (OpenAI pricing page, checked 2026-12-01): $0.10 / 1M input, $0.50 / 1M ou
 
 **Cost cap:** before calling, estimate an upper bound (input ≈ characters / 3, output = the full `max_output_tokens` budget). If it exceeds `max_llm_cost_per_run`, or the model has no known price, skip the claim layer and say why.
 
-**Only the agent's final message is sent to the LLM.** Never the transcript, diff, or code.
+**Only the agent's final message (as defined in 5.1: all text after the last tool result) is sent to the LLM.** Never the transcript, diff, or code.
 
 **Schema (`schema.py`):**
 ```python
@@ -193,21 +195,33 @@ The LLM never decides the status. It only extracts claims; code decides.
 **CLI** — `cli.py`
 ```
 claimcheck check [--session PATH] [--prompt-index N] [--strict] [--json] [--no-llm]
+claimcheck hook [--strict]      # Claude Code Stop hook: JSON in, JSON out, always exit 0
 claimcheck version
 ```
 `--no-llm` runs deterministic checks only (free, offline).
 
-**Claude Code plugin** — `plugin/`
-- **Stop hook.** Receives JSON on stdin: `session_id`, `transcript_path`, `cwd`, `hook_event_name: "Stop"`, `stop_hook_active`.
-  - **If `stop_hook_active` is true → exit immediately** (prevents an infinite loop).
-  - Report mode (default): show the receipt to the user, never block.
-  - Strict mode: if any ❌ or error-level finding → output `{"decision": "block", "reason": "<short receipt>"}` so Claude continues and fixes it.
-- **`/receipt` command** — runs `claimcheck check` on the current session.
-- Day 1 check: confirm in current Claude Code docs how a hook shows a message to the user, and the plugin folder layout.
+**Claude Code plugin** — `plugin/` (installed from the repo-root marketplace `.claude-plugin/marketplace.json`)
+```
+claude plugin marketplace add zeyad4231/ClaimCheck
+claude plugin install claimcheck@claimcheck
+```
+The plugin only wires things up; it **requires the `claimcheck` CLI on PATH** (`uv tool install claimcheck`).
+- **Stop hook** (`hooks/hooks.json` → `claimcheck hook [--strict]`, timeout 60 s). Receives JSON on stdin: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name: "Stop"`, `stop_hook_active`, `last_assistant_message`.
+  - **If `stop_hook_active` is true → exit 0 with no output** (prevents an infinite loop).
+  - Runs the normal check on `transcript_path` in `cwd`; no API key → deterministic checks only.
+  - Report mode (default): stdout `{"systemMessage": "ClaimCheck: <counts>. <claims line>. Receipt: <path>"}`, never blocks.
+  - Strict mode (`--strict` or `strict = true` in config): if any false claim or error-level finding → stdout `{"decision": "block", "reason": "<false claims + errors>"}`; Claude sees the reason and keeps working. Otherwise the report-mode message.
+  - Never breaks Claude Code: any exception → `{"systemMessage": "ClaimCheck hook skipped: <error>"}`, always exit 0.
+- **`/claimcheck:receipt` command** (`commands/receipt.md`) — asks Claude to run `claimcheck check` and show the output verbatim (not `` !`cmd` `` preprocessing: it aborts on exit code 1).
+- **MCP server** registered by `.mcp.json` (`claimcheck-mcp`), so installing the plugin also adds `verify_diff`.
+- Verified against code.claude.com docs (plugins, plugin marketplaces, hooks), 2026-12-04.
 
-**MCP server** — `mcp_server.py` (FastMCP)
-- Tool `verify_diff(session_path?: str, strict?: bool) -> receipt JSON`
+**MCP server** — `mcp_server.py` (official `mcp` SDK 2.x `MCPServer`, formerly FastMCP; stdio), console script `claimcheck-mcp`
+- Tool `verify_diff(session_path: str | None = None, strict: bool = False) -> str`: the receipt as JSON plus `"blocking"` (strict flag or config, and a false claim or error). Checks the server's working directory; no session → newest session for that folder.
+- Failures come back as `{"error": "..."}`, never as exceptions or stdout prints.
 - Lets any agent self-check before claiming it's done.
+
+CLI, hook and MCP share one function, `cli.run_check`.
 
 ## 6. Configuration
 
@@ -257,7 +271,8 @@ claimcheck/
     report.py
     config.py
     mcp_server.py
-  plugin/              # Claude Code plugin (hook + /receipt)
+  .claude-plugin/marketplace.json  # lets `claude plugin marketplace add` find plugin/
+  plugin/              # Claude Code plugin: Stop hook, /claimcheck:receipt, MCP registration
   evals/               # seeded cases + scorer
   tests/
     fixtures/          # scrubbed session files + small repos
@@ -288,7 +303,7 @@ Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux
 
 ## 11. Open questions (resolve during build)
 
-- Exact Claude Code hook output for showing a message to the user (Day 1 check).
+- ~~Exact Claude Code hook output for showing a message to the user~~ — done 2026-12-04: `{"systemMessage": ...}` on stdout, exit 0; blocking is `{"decision": "block", "reason": ...}` (see 5.7).
 - ~~Confirm `gpt-6-luna` price on OpenAI's own pricing page~~ — done 2026-12-01: $0.10 / $0.50 per 1M tokens.
 - PyPI name `claimcheck` availability.
 - Whether the escalation model is needed at all (decide from eval failures).

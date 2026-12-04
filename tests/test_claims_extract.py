@@ -52,7 +52,7 @@ def test_request_contains_only_the_final_message():
     assert request["model"] == "gpt-6-luna" and request["reasoning"] == {"effort": "low"}
     # nothing else from the session leaks in: prompt, tool inputs/outputs, file paths
     sent = json.dumps({k: v for k, v in request.items() if k != "text_format"})
-    for leaked in [turn.prompt, "parser.py", "4 passed in 0.20s", "def test_ok", *(c.id for c in turn.tool_calls)]:
+    for leaked in [turn.prompt, "proj","4 passed in 0.20s", "def test_ok", *(c.id for c in turn.tool_calls)]:
         assert leaked not in sent
 
 

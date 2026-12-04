@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -12,7 +13,8 @@ def test_last_turn_is_default():
     turn = load_turn(SESSIONS / "two_prompts.jsonl")
     assert turn.prompt_index == 1
     assert turn.prompt == "Make the failing test pass."  # list-content prompt; isMeta line skipped
-    assert turn.final_message == "All 4 tests pass."  # last text of an end_turn message, not the API error
+    # every text block after the last tool result (one message split over two lines), not the API error
+    assert turn.final_message == "Fixed parser.py.\n\nAll 4 tests pass."
 
 
 def test_tool_use_paired_with_result_by_id():
@@ -57,6 +59,49 @@ def test_empty_file():
 def test_truncated_last_line_is_skipped():
     turn = load_turn(SESSIONS / "truncated.jsonl")
     assert turn.final_message == "Hi."
+
+
+def _jsonl(path, *lines):
+    path.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    return path
+
+
+def _prompt(text):
+    return {"type": "user", "origin": {"kind": "human"}, "message": {"role": "user", "content": text}}
+
+
+def _say(msg_id, stop, *blocks):
+    return {"type": "assistant", "message": {"id": msg_id, "stop_reason": stop, "content": list(blocks)}}
+
+
+def _text(text):
+    return {"type": "text", "text": text}
+
+
+def test_final_message_joins_split_text_after_last_tool_result(tmp_path):
+    session = _jsonl(
+        tmp_path / "s.jsonl",
+        _prompt("Fix it."),
+        _say("m1", None, _text("Let me look.")),  # before the tool result: not part of the final message
+        _say("m1", "tool_use", {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}}),
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "a.py"}]}},
+        _say("m2", None, _text("Fixed a.py.")),
+        _say("m2", None, {"type": "thinking", "thinking": "..."}),
+        _say("m2", "end_turn", _text("Tests pass.")),
+    )
+    assert load_turn(session).final_message == "Fixed a.py.\n\nTests pass."
+
+
+def test_receipt_command_is_not_a_turn(tmp_path):
+    session = _jsonl(
+        tmp_path / "s.jsonl",
+        _prompt("Fix it."),
+        _say("m1", "end_turn", _text("Done.")),
+        _prompt("<command-message>claimcheck:receipt</command-message>\n<command-name>/claimcheck:receipt</command-name>"),
+        _say("m2", "end_turn", _text("Here is the receipt.")),
+    )
+    turn = load_turn(session)
+    assert turn.prompt == "Fix it." and turn.final_message == "Done."
 
 
 def test_find_latest_session_case_insensitive_newest(tmp_path):

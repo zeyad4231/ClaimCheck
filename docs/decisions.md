@@ -39,3 +39,10 @@
 | 35 | Empty claim list after the retry is reported as "no checkable claims found", not a crash | Treat empty as success | SPEC says empty → retry; a message with no claims still ends cleanly |
 | 36 | `[tool.claimcheck]` rejects unknown keys (`extra="forbid"`) → exit 2 | Ignore unknown keys | A typo like `strct = true` would otherwise silently do nothing |
 | 37 | Live API test needs both `--live` and a key; every other test runs with `OPENAI_API_KEY` removed | Network in normal test runs | CI stays free, offline and deterministic |
+| 38 | Final message = every assistant text block after the turn's last tool result, joined in order | Only the last text block | Summaries are split across blocks/lines (the fixture already was); claims in the first half were silently dropped |
+| 39 | Stop hook: report mode prints `systemMessage`; strict prints `decision: block` with only false claims and errors; any exception → `systemMessage` warning, exit 0 | Exit code 2 + stderr; crash on bad input | Documented JSON path; warnings don't block; a checker must never break the agent it checks |
+| 40 | Hook falls back to `last_assistant_message` when the transcript has no final message yet | Transcript only | Docs say the transcript may lag at Stop time; without it the claim layer would be skipped |
+| 41 | `/claimcheck:receipt` prompt ends a turn but is never analysed as one | Analyse it as the last turn | Slash commands are recorded as human prompts; `/receipt` would otherwise check an empty turn |
+| 42 | `/receipt` asks Claude to run `claimcheck check` | `` !`claimcheck check` `` preprocessing | `!` aborts on a non-zero exit, and exit 1 is our normal "problems found" result |
+| 43 | Plugin calls the CLI on PATH (`claimcheck hook`, `claimcheck-mcp`) | Bundle Python/scripts in the plugin | One install, one version; the plugin stays three small JSON/MD files |
+| 44 | One `cli.run_check` shared by CLI, hook and MCP; MCP returns errors as `{"error"}` JSON with a `blocking` field | Separate code paths | Same receipt everywhere; stdout belongs to the MCP protocol |

@@ -66,6 +66,11 @@ def _is_human_prompt(line: dict) -> bool:
     )
 
 
+def _is_receipt_command(line: dict) -> bool:
+    """The plugin's /claimcheck:receipt prompt: it ends a turn but is never analysed as one."""
+    return "<command-name>/claimcheck:receipt</command-name>" in _text_of(line["message"].get("content"))
+
+
 def _add(paths: list[str], value) -> None:
     if isinstance(value, str) and value:
         value = value.replace("\\", "/")
@@ -76,22 +81,28 @@ def _add(paths: list[str], value) -> None:
 def load_turn(session_path: str | Path, prompt_index: int | None = None) -> Turn:
     """Parse the turn of one human prompt (default: the last one) from a session file."""
     lines = _read_lines(Path(session_path))
-    starts = [i for i, line in enumerate(lines) if _is_human_prompt(line)]
+    humans = [i for i, line in enumerate(lines) if _is_human_prompt(line)]
+    starts = [i for i in humans if not _is_receipt_command(lines[i])]
     if not starts:
         return Turn()
     index = len(starts) - 1 if prompt_index is None else prompt_index
     if not 0 <= index < len(starts):
         raise ValueError(f"prompt_index {prompt_index} out of range: session has {len(starts)} prompt(s)")
-    end = starts[index + 1] if index + 1 < len(starts) else len(lines)
+    end = next((i for i in humans if i > starts[index]), len(lines))
     turn_lines = lines[starts[index] : end]
 
     turn = Turn(prompt=_text_of(turn_lines[0]["message"].get("content")), prompt_index=index)
     calls: dict[str, ToolCall] = {}
-    end_turn_ids = {
-        line["message"].get("id")
-        for line in turn_lines
-        if line["type"] == "assistant" and line["message"].get("stop_reason") == "end_turn"
-    }
+    # Final message = every assistant text block after the last tool result (SPEC 5.1).
+    last_result = max(
+        (i for i, line in enumerate(turn_lines)
+         if line["type"] == "user" and any(b.get("type") == "tool_result" for b in _blocks(line))),
+        default=0,
+    )
+    tail = [line for line in turn_lines[last_result + 1 :] if line["type"] == "assistant"]
+    if any(line["message"].get("stop_reason") == "end_turn" for line in tail):
+        texts = [b.get("text", "") for line in tail for b in _blocks(line) if b.get("type") == "text"]
+        turn.final_message = "\n\n".join(texts) if texts else None
 
     for line in turn_lines[1:]:
         for block in _blocks(line):
@@ -114,10 +125,4 @@ def load_turn(session_path: str | Path, prompt_index: int | None = None) -> Turn
                     is_error=bool(block.get("is_error")),
                     interrupted=bool(extra.get("interrupted")),
                 )
-            elif (
-                line["type"] == "assistant"
-                and kind == "text"
-                and line["message"].get("id") in end_turn_ids
-            ):
-                turn.final_message = block.get("text", "")
     return turn

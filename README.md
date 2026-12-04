@@ -4,6 +4,24 @@ Coding agents (Claude Code, Codex, etc.) end each task with a summary like *"Fix
 
 > Status: early development. See [SPEC.md](SPEC.md) and [docs/decisions.md](docs/decisions.md).
 
+## Claude Code plugin
+
+The plugin adds a Stop hook (a short receipt after every turn), `/claimcheck:receipt`, and the `verify_diff` MCP tool.
+**It needs the `claimcheck` CLI on your PATH**; the plugin itself only calls it.
+
+```sh
+uv tool install claimcheck            # or: pipx install claimcheck
+claude plugin marketplace add zeyad4231/ClaimCheck
+claude plugin install claimcheck@claimcheck
+```
+
+Strict mode (the hook blocks Claude from finishing on a false claim or error-level finding, so it fixes them):
+
+```toml
+[tool.claimcheck]
+strict = true
+```
+
 ## Dev setup
 
 Requires [uv](https://docs.astral.sh/uv/).

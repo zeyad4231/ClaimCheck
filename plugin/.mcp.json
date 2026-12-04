@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "claimcheck": { "command": "claimcheck-mcp" }
+  }
+}
