@@ -3,6 +3,8 @@ name = "fibcheck"
 version = "0.3.0"
 description = "FibCheck: catch your coding agent's fibs. Verifies what a coding agent claimed against the session transcript and git diff."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "zeyad4231", email = "zeyadhelmi5@gmail.com" }
 ]

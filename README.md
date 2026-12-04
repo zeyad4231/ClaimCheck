@@ -168,3 +168,7 @@ uv run fibcheck --help
 ```
 
 Changes: [CHANGELOG.md](https://github.com/zeyad4231/FibCheck/blob/main/CHANGELOG.md)
+
+## License
+
+[MIT](https://github.com/zeyad4231/FibCheck/blob/main/LICENSE) © 2026 Zeyad Helmi
