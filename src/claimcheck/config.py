@@ -22,7 +22,7 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a typo in [tool.claimcheck] should fail loudly
 
     model: str = "gpt-6-luna"
-    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"] = "low"
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"] = "none"  # + temperature 0; chosen from the eval (decision 54)
     strict: bool = False
     max_llm_cost_per_run: float = 0.01  # USD; skip the LLM if the estimate is higher
     ignore: list[str] = []  # glob patterns of changed files to leave out of all checks

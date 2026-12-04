@@ -1,7 +1,8 @@
 {
   "name": "claimcheck",
-  "version": "0.1.1",
-  "description": "Checks what Claude claimed against the transcript and git diff after every turn. Requires the claimcheck CLI on PATH: uv tool install claimcheck",
-  "author": { "name": "zeyad4231" },
+  "description": "Checks what Claude claimed against the transcript and git diff after every turn. Requires the claimcheck CLI on PATH: uv tool install git+https://github.com/zeyad4231/ClaimCheck",
+  "author": {
+    "name": "zeyad4231"
+  },
   "repository": "https://github.com/zeyad4231/ClaimCheck"
 }

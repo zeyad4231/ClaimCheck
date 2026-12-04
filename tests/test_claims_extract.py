@@ -50,7 +50,7 @@ def test_request_contains_only_the_final_message():
         {"role": "user", "content": turn.final_message},
     ]
     assert request["text_format"] is ClaimList
-    assert request["model"] == "gpt-6-luna" and request["reasoning"] == {"effort": "low"}
+    assert request["model"] == "gpt-6-luna" and request["reasoning"] == {"effort": "none"} and request["temperature"] == 0
     # nothing else from the session leaks in: prompt, tool inputs/outputs, file paths
     sent = json.dumps({k: v for k, v in request.items() if k != "text_format"})
     for leaked in [turn.prompt, "proj","4 passed in 0.20s", "def test_ok", *(c.id for c in turn.tool_calls)]:
@@ -87,5 +87,5 @@ def test_prompt_asks_for_concrete_claims_only():
 
 def test_temperature_only_without_reasoning():
     # gpt-6-luna returns 400 for temperature when reasoning is on (checked live 2026-12-04)
-    assert "temperature" not in build_request("x", Config())
-    assert build_request("x", Config(reasoning_effort="none"))["temperature"] == 0
+    assert "temperature" not in build_request("x", Config(reasoning_effort="low"))
+    assert build_request("x", Config())["temperature"] == 0  # default is "none"

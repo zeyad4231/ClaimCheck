@@ -2,13 +2,13 @@
 
 > After your coding agent says "done", ClaimCheck tells you what it **actually** did, what it **claimed**, and which changes you must read before committing.
 
-Status: draft v1 · Owner: Zeyad · Last updated: 2026-12-04
+Status: v0.2.0 · Owner: Zeyad · Last updated: 2026-12-04
 
 ---
 
 ## 1. Problem
 
-Coding agents (Claude Code, Codex, etc.) end each task with a summary like *"Fixed the bug, all tests pass, only touched auth.py."* Developers either trust it blindly or re-check everything by hand. Surveys show the #1 developer frustration with AI is output that is "almost right" (Stack Overflow 2025: 66%), and 48% only trust AI output when they can easily verify it (Stack Overflow 2026).
+Coding agents (Claude Code, Codex, etc.) end each task with a summary like *"Fixed the bug, all tests pass, only touched auth.py."* Developers either trust it blindly or re-check everything by hand. In the Stack Overflow 2025 Developer Survey, 66% of developers said they run into AI solutions that are "almost right, but not quite", the most common AI frustration ([source](https://survey.stackoverflow.co/2025/ai#2-ai-tool-frustrations)).
 
 Asking the agent to "review what you did" doesn't solve it: same model, same blind spots, and it answers from memory instead of evidence.
 
@@ -133,7 +133,7 @@ Each check returns `Finding {check, severity: error|warning|info, file, line?, m
 
 ### 5.5 Claim layer — `claims/`
 
-**Model:** OpenAI `gpt-6-luna` (pinned in config, logged with every run). `reasoning_effort: low`. Target cost < $0.001 per run.
+**Model:** OpenAI `gpt-6-luna` (pinned in config, logged with every run). `reasoning_effort: none` + `temperature: 0` (default since v0.2.0, chosen from the eval: same recall, fewer run-to-run differences, cheaper; decision 54). Target cost < $0.001 per run.
 Price (OpenAI pricing page, checked 2026-12-01): $0.10 / 1M input, $0.50 / 1M output (prompts ≤ 272K tokens); kept in `config.MODEL_PRICES`.
 
 **What is extracted:** only concrete claims about actions the agent took or results it observed (files edited/created/deleted, commands run, test results, tests added, missing packages, "only touched X"). Opinions, advice, speculation, explanations and plans are skipped. **An empty list is a valid result** (no retry), shown as "Claims: none found in the final message".
@@ -235,7 +235,7 @@ CLI, hook and MCP share one function, `cli.run_check`.
 ```toml
 [tool.claimcheck]
 model = "gpt-6-luna"
-reasoning_effort = "low"
+reasoning_effort = "none"   # temperature 0 is sent only with "none"
 strict = false
 max_llm_cost_per_run = 0.01   # USD; skip LLM layer if estimate exceeds
 ignore = ["docs/**", "*.md"]
@@ -299,7 +299,7 @@ claimcheck/
   pyproject.toml
 ```
 
-Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux), install with `pipx install claimcheck` / `uv tool install claimcheck`.
+Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux), install with `uv tool install git+https://github.com/zeyad4231/ClaimCheck` (PyPI later).
 
 ## 10. Decisions (copy to `docs/decisions.md`)
 
@@ -329,7 +329,7 @@ Tooling: Python 3.12, `uv`, `pytest`, `ruff`, GitHub Actions CI (Windows + Linux
 - [ ] Stop hook, `/receipt` and `verify_diff` all work in Claude Code
 - [ ] `--no-llm` mode works with no API key
 - [ ] Eval results table and demo GIF in the README
-- [ ] `docs/decisions.md` and `docs/architecture.md` complete
+- [x] `docs/decisions.md` and `docs/architecture.md` complete
 - [ ] CI green on Windows + Linux
 - [ ] Every build chunk passed its explain-back
 - [ ] Launched: Show HN, r/ClaudeAI, r/ExperiencedDevs

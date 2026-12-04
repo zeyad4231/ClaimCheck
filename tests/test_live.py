@@ -32,4 +32,5 @@ def test_live_advice_only_message_has_no_claims():
 @pytest.mark.live
 def test_live_deletion_claim_is_file_deleted():
     result = extract_claims("I deleted test_calc.py with git rm.", Config(), load_api_key(REPO_ROOT))
-    assert [c.kind for c in result.claims.claims] == ["file_deleted"]
+    kinds = [c.kind for c in result.claims.claims]
+    assert "file_deleted" in kinds and "file_modified" not in kinds, kinds  # "with git rm" may add command_ran

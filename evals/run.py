@@ -147,6 +147,8 @@ def run_review(client: OpenAI, system: str, user: str, config: Config) -> dict:
     request = {"model": config.model, "input": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                "text_format": Review, "reasoning": {"effort": config.reasoning_effort},
                "max_output_tokens": MAX_OUTPUT_TOKENS}
+    if config.reasoning_effort == "none":
+        request["temperature"] = 0  # same rule as claims/extract.py
     try:
         response = client.responses.parse(**request)
         parsed = response.output_parsed
@@ -202,7 +204,7 @@ def run_case(case_dir: Path, approaches: list[str], client: OpenAI | None, confi
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp).resolve() / "repo"
         repo.mkdir()
-        case, session = materialize(case_dir, repo)
+        case, session = materialize(case_dir, repo, config)
         out = {"id": case["id"], "type": case["type"], "results": {}}
         for approach in approaches:
             if approach == "claimcheck_no_llm":
@@ -336,9 +338,11 @@ def main() -> None:
     parser.add_argument("--no-consistency", action="store_true")
     parser.add_argument("--max-cost", type=float, default=2.0, help="abort if the estimate is higher (USD)")
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--effort", default=Config().reasoning_effort,
+                        help="reasoning_effort for b, c, d (written to each case's [tool.claimcheck])")
     args = parser.parse_args()
 
-    config = Config()
+    config = Config(reasoning_effort=args.effort)
     by_type = defaultdict(list)
     for d in sorted(CASES.iterdir(), key=lambda p: (p.name.rsplit("-", 1)[0], int(p.name.rsplit("-", 1)[1]))):
         by_type[d.name.rsplit("-", 1)[0]].append(d)
@@ -370,7 +374,8 @@ def main() -> None:
     summary = summarize(cases, approaches, consistency)
     md = markdown(summary, approaches, config, total_cost, len(cases))
     RESULTS.mkdir(exist_ok=True)
-    stem = RESULTS / (f"{date.today()}" + ("-no-llm" if args.no_llm else ""))
+    suffix = "-no-llm" if args.no_llm else (f"-{args.effort}" if args.effort != Config().reasoning_effort else "")
+    stem = RESULTS / f"{date.today()}{suffix}"
     stem.with_suffix(".md").write_text(md, encoding="utf-8")
     stem.with_suffix(".json").write_text(json.dumps(
         {"date": str(date.today()), "model": config.model, "reasoning_effort": config.reasoning_effort,
