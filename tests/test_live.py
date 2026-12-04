@@ -13,3 +13,23 @@ def test_live_extraction():
     assert result.error is None, result.error
     assert {c.kind for c in result.claims.claims} & {"tests_pass", "file_modified"}
     assert 0 < result.cost_usd < Config().max_llm_cost_per_run
+
+
+ADVICE_ONLY = (
+    "I'd suggest splitting the parser into smaller functions; the current design might be hard to test. "
+    "You could also consider caching the config, since it is read on every request. "
+    "The retry logic works by backing off exponentially, which is a common pattern."
+)
+
+
+@pytest.mark.live
+def test_live_advice_only_message_has_no_claims():
+    result = extract_claims(ADVICE_ONLY, Config(), load_api_key(REPO_ROOT))
+    assert result.error is None, result.error
+    assert result.claims.claims == [], result.claims.claims
+
+
+@pytest.mark.live
+def test_live_deletion_claim_is_file_deleted():
+    result = extract_claims("I deleted test_calc.py with git rm.", Config(), load_api_key(REPO_ROOT))
+    assert [c.kind for c in result.claims.claims] == ["file_deleted"]

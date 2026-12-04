@@ -11,7 +11,7 @@ class Claim(BaseModel):
     quote: str  # exact words from the final message
     kind: Literal[
         "tests_pass", "tests_added", "only_touched",
-        "file_created", "file_modified", "command_ran",
+        "file_created", "file_modified", "file_deleted", "command_ran",
         "dependency_missing", "other",
     ]
     subject: str | None  # file path, test name, command, or package

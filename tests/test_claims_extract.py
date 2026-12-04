@@ -7,6 +7,7 @@ import pytest
 from claimcheck.claims.extract import (
     MAX_OUTPUT_TOKENS,
     SYSTEM_PROMPT,
+    build_request,
     estimate_cost,
     extract_claims,
 )
@@ -77,3 +78,14 @@ def test_estimate_is_an_upper_bound():
     estimate = estimate_cost("All 4 tests pass.", Config())
     assert estimate >= MAX_OUTPUT_TOKENS * 0.50 / 1e6  # the whole output budget is priced in
     assert estimate < 0.01  # default cap leaves room for a normal final message
+
+
+def test_prompt_asks_for_concrete_claims_only():
+    assert "Skip everything else" in SYSTEM_PROMPT and "empty list" in SYSTEM_PROMPT
+    assert "file_deleted" in SYSTEM_PROMPT
+
+
+def test_temperature_only_without_reasoning():
+    # gpt-6-luna returns 400 for temperature when reasoning is on (checked live 2026-12-04)
+    assert "temperature" not in build_request("x", Config())
+    assert build_request("x", Config(reasoning_effort="none"))["temperature"] == 0

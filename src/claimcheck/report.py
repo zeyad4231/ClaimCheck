@@ -97,6 +97,8 @@ def _claims_line(receipt: Receipt) -> str:
         return f"Claims: skipped ({c.skipped_reason})"
     if c.error:
         return f"Claims: extraction failed after {c.attempts} attempt(s): {c.error}"
+    if not c.results:
+        return "Claims: none found in the final message"
     counts = {s: sum(r.status == s for r in c.results) for s in _CLAIM_LABEL}
     return f"Claims: {len(c.results)} checked: " + ", ".join(f"{n} {s}" for s, n in counts.items())
 

@@ -1,8 +1,9 @@
 r"""Claim verification graph (SPEC 5.5), built with LangGraph.
 
     extract --(claims)--> verify --> aggregate
-       ^  \--(failed/empty, 1st try)--/
-       \----(failed/empty, 2nd try)-----------> aggregate ("extraction failed")
+       ^  \--(failed, 1st try)--/
+       \----(failed, 2nd try)-----------> aggregate ("extraction failed")
+    An empty claim list is not a failure: it goes to verify (nothing to verify).
 
 The LLM only extracts. Every status below is decided by deterministic code from the evidence.
 """
@@ -117,12 +118,27 @@ def _file_modified(claim: Claim, ev: Evidence) -> tuple[str, str]:
     if not ev["changes"].is_git_repo:
         return "unverified", "not a git repository"
     f = _find(ev["changes"], claim.subject)
-    if f is None or f.status == "deleted":
-        return "false", f"'{claim.subject}' is {'deleted' if f else 'unchanged since HEAD'}"
+    if f is None:
+        return "false", f"'{claim.subject}' is unchanged since HEAD"
+    if f.status not in ("modified", "renamed"):
+        return "false", f"{f.path} was {'deleted' if f.status == 'deleted' else 'newly created'}, not modified"
     edited = any(_matches(_norm(str(c.input.get("file_path", ""))), f.path)
                  for c in ev["turn"].tool_calls if c.name in {"Write", "Edit"})
     note = "" if edited else " (not via Write/Edit in this turn)"
     return "verified", f"{f.path} {f.status} (+{len(f.added_lines)} -{len(f.removed_lines)}){note}"
+
+
+def _file_deleted(claim: Claim, ev: Evidence) -> tuple[str, str]:
+    if not claim.subject:
+        return "unverified", "no file named in the claim"
+    if not ev["changes"].is_git_repo:
+        return "unverified", "not a git repository"
+    f = _find(ev["changes"], claim.subject)
+    if f is None:
+        return "false", f"'{claim.subject}' is unchanged since HEAD"
+    if f.status == "deleted":
+        return "verified", f"{f.path} deleted (-{len(f.removed_lines)} lines)"
+    return "false", f"{f.path} still exists; status: {f.status}"
 
 
 def _squash(text: str) -> str:
@@ -158,6 +174,7 @@ VERIFIERS = {
     "only_touched": _only_touched,
     "file_created": _file_created,
     "file_modified": _file_modified,
+    "file_deleted": _file_deleted,
     "command_ran": _command_ran,
     "dependency_missing": _dependency_missing,
 }
@@ -183,9 +200,8 @@ def _extract_node(state: State, extractor: Extractor) -> State:
 
 
 def _after_extract(state: State) -> str:
-    extraction = state["extraction"]
-    if extraction.claims and extraction.claims.claims:
-        return "verify"
+    if state["extraction"].claims is not None:
+        return "verify"  # an empty list is a valid answer: the message made no concrete claims
     return "extract" if state["attempts"] < MAX_ATTEMPTS else "aggregate"
 
 
@@ -197,7 +213,7 @@ def _aggregate_node(state: State) -> State:
     if "results" in state:
         return {"error": None}
     extraction = state["extraction"]
-    return {"error": extraction.error or "no checkable claims found", "results": []}
+    return {"error": extraction.error or "no parsed output", "results": []}
 
 
 def build_graph(extractor: Extractor):

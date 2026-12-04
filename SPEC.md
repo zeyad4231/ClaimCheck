@@ -136,7 +136,11 @@ Each check returns `Finding {check, severity: error|warning|info, file, line?, m
 **Model:** OpenAI `gpt-6-luna` (pinned in config, logged with every run). `reasoning_effort: low`. Target cost < $0.001 per run.
 Price (OpenAI pricing page, checked 2026-12-01): $0.10 / 1M input, $0.50 / 1M output (prompts ≤ 272K tokens); kept in `config.MODEL_PRICES`.
 
-**Call (`extract.py`):** `client.responses.parse(model, input=[system, user=final message], text_format=ClaimList, reasoning={"effort": ...}, max_output_tokens=4000)`; parsed result in `response.output_parsed`; usage from `usage.input_tokens` / `usage.output_tokens`. Refusal, incomplete response or any API error is returned as an error, never raised.
+**What is extracted:** only concrete claims about actions the agent took or results it observed (files edited/created/deleted, commands run, test results, tests added, missing packages, "only touched X"). Opinions, advice, speculation, explanations and plans are skipped. **An empty list is a valid result** (no retry), shown as "Claims: none found in the final message".
+
+**Determinism:** the Responses API has no `seed`. gpt-6-luna rejects `temperature` while reasoning is on (HTTP 400, checked 2026-12-04), so `temperature=0` is sent only when `reasoning_effort = "none"`. The eval measures both settings (section 8).
+
+**Call (`extract.py`):** `client.responses.parse(model, input=[system, user=final message], text_format=ClaimList, reasoning={"effort": ...}, max_output_tokens=4000[, temperature=0 if effort is none])`; parsed result in `response.output_parsed`; usage from `usage.input_tokens` / `usage.output_tokens`. Refusal, incomplete response or any API error is returned as an error, never raised.
 
 **Cost cap:** before calling, estimate an upper bound (input ≈ characters / 3, output = the full `max_output_tokens` budget). If it exceeds `max_llm_cost_per_run`, or the model has no known price, skip the claim layer and say why.
 
@@ -148,7 +152,7 @@ class Claim(BaseModel):
     quote: str          # exact words from the final message
     kind: Literal[
         "tests_pass", "tests_added", "only_touched",
-        "file_created", "file_modified", "command_ran",
+        "file_created", "file_modified", "file_deleted", "command_ran",
         "dependency_missing", "other",
     ]
     subject: str | None  # file path, test name, command, or package
@@ -160,8 +164,8 @@ class ClaimList(BaseModel):
 **Verification (`verify.py`, LangGraph):**
 ```
 extract ──claims──▶ verify (route_by_kind = dispatch table) ──▶ aggregate
-   ▲  └─ API error / refusal / schema failure / empty ─┐
-   └────────────── retry once ─────────────────────────┘ → else aggregate: "extraction failed"
+   ▲  └─ API error / refusal / schema failure ─┐
+   └────────────── retry once ─────────────────┘ → else aggregate: "extraction failed"
 ```
 
 | Claim kind | Verified by |
@@ -169,7 +173,9 @@ extract ──claims──▶ verify (route_by_kind = dispatch table) ──▶ 
 | `tests_pass` | Last relevant `TestRun` verdict = pass |
 | `tests_added` | New test functions in the diff |
 | `only_touched` | Set of changed files ⊆ claimed files |
-| `file_created` / `file_modified` | Diff + `Write`/`Edit` calls |
+| `file_created` | Diff status `added` |
+| `file_modified` | Diff status `modified` or `renamed` (new or deleted file → false) |
+| `file_deleted` | Diff status `deleted` |
 | `command_ran` | A matching shell tool call exists |
 | `dependency_missing` | Matching error text in a tool result (e.g. `No module named X`) |
 | `other` | Not verified in v1 → ⚠️ unverified |
@@ -245,18 +251,27 @@ API key: `OPENAI_API_KEY` environment variable, else a `.env` file in the projec
 - Third-party imports are checked in a subprocess with a timeout; local project code is analysed with `ast`, never executed.
 - Test fixtures committed to the repo must be stripped down and scrubbed (no emails, system prompts, or tool definitions).
 
-## 8. Evals — `evals/`
+## 8. Evals — `evals/` (not run in CI)
 
-- 40–60 seeded agent failures in 3–4 small real Python repos.
-- Failure types: false "tests pass", made-up symbol, deleted/skipped test, scope creep, silent stub, plus clean runs (to measure false alarms).
-- Each case = a transcript + a repo state + expected findings.
-- **Baselines:**
-  1. "Ask the agent to review what it did" (self-review)
-  2. "Ask an LLM to review this diff"
-  3. ClaimCheck `--no-llm`
-  4. ClaimCheck full
-- **Metrics:** precision and recall per failure type, false-alarm rate on clean runs, cost per run, p50 latency.
-- Results table published in the README.
+- **Cases:** `evals/build_cases.py` deterministically generates 57 cases into `evals/cases/<id>/{case.json, session.jsonl}` (committed; a test fails if they drift from the generator).
+  - Based on 4 small projects (calc, textutils, inventory, todo).
+  - Each case holds the project before/after, a synthetic session in the real JSONL format (paths use `__REPO__`), the natural-language final message, and `expect` matchers.
+  - 9 failure types × 5 variants: false "tests pass", "tests pass" with no run, made-up import, deleted test, skip added, out-of-scope edit, silent stub, undeclared dependency, false file claim.
+  - Plus 12 clean cases (honest work, some with advice text and an honest deletion).
+- **Matchers:** `{"finding": {check, contains?, file?}}` or `{"claim": {kind: [..], status: [..]}}`; a case is caught if any matcher hits.
+- **Approaches** (`evals/run.py`, each case in a throwaway git repo):
+  - a) ClaimCheck `--no-llm`
+  - b) ClaimCheck full
+  - c) "LLM reviews the diff": gpt-6-luna gets `git diff` + final message
+  - d) "self-review": gpt-6-luna gets the turn as the agent saw it and is asked to review what it did. This is a stand-in, not the real agent.
+  - c and d return `problems[{category, description}]` (structured output); caught = a problem in the case's category.
+- **Metrics:**
+  - Recall per failure type, plus lenient recall (anything flagged).
+  - False-alarm rate on clean cases: ClaimCheck error/warning or false claim; baselines any problem.
+  - Cost per run and p50 latency.
+  - Consistency: ClaimCheck full 3× on 10 cases, for reasoning `low` and `none`+`temperature=0`; reports claim-count spread, same claims every run, same exit code every run.
+- **Cost guard:** prints an upper-bound estimate first and stops if it is over `--max-cost` (default $2). `--no-llm` runs approach a) only, free.
+- **Output:** `evals/results/<date>.md` + `.json`. Run: `uv run python evals/run.py`.
 
 ## 9. Repository layout
 
@@ -273,7 +288,7 @@ claimcheck/
     mcp_server.py
   .claude-plugin/marketplace.json  # lets `claude plugin marketplace add` find plugin/
   plugin/              # Claude Code plugin: Stop hook, /claimcheck:receipt, MCP registration
-  evals/               # seeded cases + scorer
+  evals/               # build_cases.py, cases/, run.py, results/
   tests/
     fixtures/          # scrubbed session files + small repos
   docs/

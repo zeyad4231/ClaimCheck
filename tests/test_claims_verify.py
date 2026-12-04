@@ -29,6 +29,10 @@ def check(kind, subject=None, runs=(PASS,), changes=CHANGES):
 
 
 NO_GIT = Changes(is_git_repo=False, has_commits=False)
+DELETED = Changes(is_git_repo=True, has_commits=True, files=[
+    FileChange(path="test_calc.py", status="deleted", removed_lines=[(1, "def test_add():")]),
+    FileChange(path="calc_new.py", old_path="calc.py", status="renamed"),
+])
 
 
 @pytest.mark.parametrize(("kind", "subject", "runs", "changes", "expected"), [
@@ -51,6 +55,15 @@ NO_GIT = Changes(is_git_repo=False, has_commits=False)
     ("file_modified", "./src/auth.py", [], CHANGES, "verified"),
     ("file_modified", "src\\auth.py", [], CHANGES, "verified"),
     ("file_modified", "src/other.py", [], CHANGES, "false"),
+    ("file_modified", "tests/test_auth.py", [], CHANGES, "false"),  # new file, not modified
+    ("file_modified", "test_calc.py", [], DELETED, "false"),
+    ("file_modified", "calc_new.py", [], DELETED, "verified"),  # renamed counts as modified
+    # live case: "I deleted test_calc.py with git rm" used to be file_modified -> FALSE
+    ("file_deleted", "test_calc.py", [], DELETED, "verified"),
+    ("file_deleted", "src/auth.py", [], CHANGES, "false"),  # still exists
+    ("file_deleted", "gone.py", [], CHANGES, "false"),
+    ("file_deleted", None, [], CHANGES, "unverified"),
+    ("file_deleted", "x.py", [], NO_GIT, "unverified"),
     ("command_ran", "uv run pytest -q", [], CHANGES, "verified"),  # whitespace-normalized
     ("command_ran", "ruff check", [], CHANGES, "false"),
     ("command_ran", None, [], CHANGES, "unverified"),
@@ -97,10 +110,16 @@ def test_retry_once_then_success_sums_cost():
 
 
 def test_retry_once_then_extraction_failed():
-    result = run(scripted(BAD, EMPTY))
+    result = run(scripted(BAD, BAD))
     assert result.attempts == 2 and result.results == []
-    assert result.error == "no checkable claims found"  # message from the last attempt
-    assert run(scripted(EMPTY, BAD)).error == "no parsed output"
+    assert result.error == "no parsed output"
+
+
+def test_empty_claim_list_is_a_valid_answer():
+    extractor = scripted(EMPTY)  # e.g. a message of advice only
+    result = run(extractor)
+    assert (result.ran, result.attempts, result.error, result.results) == (True, 1, None, [])
+    assert run(scripted(BAD, EMPTY)).error is None  # a retry that returns no claims is fine too
 
 
 def test_cost_cap_skips_llm():

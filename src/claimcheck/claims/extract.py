@@ -15,20 +15,27 @@ CHARS_PER_TOKEN_LOW = 3  # pessimistic, so the estimate is an upper bound
 
 SYSTEM_PROMPT = """\
 You extract checkable claims from a coding agent's final message to its user.
-Return every factual claim about work done or the state of the code. For each:
+Return ONLY concrete claims about actions the agent says it took or results it says it observed:
+files it edited, created or deleted; commands it ran; tests passing or failing; tests it added;
+packages found missing; that it changed only certain files.
+Skip everything else: opinions, advice, recommendations, speculation ("this might..."),
+explanations of how code works, plans and next steps, questions. A message with no such claims
+gets an empty list; that is a correct answer. Never invent claims.
+For each claim:
 - quote: the exact words from the message (copy them, do not paraphrase)
 - kind: tests_pass (tests pass/succeed), tests_added (new tests written),
   only_touched (agent says it changed only certain files), file_created,
-  file_modified, command_ran (a specific command was run),
-  dependency_missing (a package/module is missing or not installed), other
+  file_modified (an existing file was edited), file_deleted (a file was removed, e.g. git rm),
+  command_ran (a specific command was run),
+  dependency_missing (a package/module is missing or not installed),
+  other (a concrete action or result that fits no kind above)
 - subject: the file path, test name, command or package the claim is about, exactly as written;
-  for only_touched list all named files separated by commas; null if there is none.
-Do not invent claims. Plans, opinions and questions are not claims."""
+  for only_touched list all named files separated by commas; null if there is none."""
 
 
 def build_request(final_message: str, config: Config) -> dict:
     """The complete request. The final message is the only data from the session that goes in."""
-    return {
+    request = {
         "model": config.model,
         "input": [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -38,6 +45,9 @@ def build_request(final_message: str, config: Config) -> dict:
         "reasoning": {"effort": config.reasoning_effort},
         "max_output_tokens": MAX_OUTPUT_TOKENS,
     }
+    if config.reasoning_effort == "none":
+        request["temperature"] = 0  # gpt-6-luna rejects temperature with reasoning on; Responses API has no seed
+    return request
 
 
 def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
