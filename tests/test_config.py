@@ -39,3 +39,9 @@ def test_api_key_from_dotenv(tmp_path):
 
 def test_missing_key_is_none(tmp_path):
     assert load_api_key(tmp_path) is None
+
+
+def test_pyproject_with_bom(tmp_path):
+    # Windows PowerShell 5.1 `Set-Content -Encoding utf8` writes a UTF-8 BOM
+    (tmp_path / "pyproject.toml").write_bytes(b"\xef\xbb\xbf[tool.claimcheck]\nstrict = true\n")
+    assert load_config(tmp_path).strict is True

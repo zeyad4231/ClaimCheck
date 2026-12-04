@@ -34,7 +34,7 @@ def declared_dependencies(repo: Path) -> set[str] | None:
     if pyproject.is_file():
         found = True
         try:
-            data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8-sig"))  # utf-8-sig: PowerShell 5.1 writes a BOM
         except (OSError, ValueError):
             data = {}
         project = data.get("project", {})
@@ -45,7 +45,7 @@ def declared_dependencies(repo: Path) -> set[str] | None:
         names.update(_requirement_name(s) for s in specs)
     for req in repo.glob("requirements*.txt"):
         found = True
-        for line in req.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in req.read_text(encoding="utf-8-sig", errors="replace").splitlines():
             line = line.split("#", 1)[0].strip()
             if line and not line.startswith("-"):
                 names.add(_requirement_name(line))

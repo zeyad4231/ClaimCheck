@@ -14,6 +14,9 @@ MODEL_PRICES: dict[str, tuple[float, float]] = {
     "gpt-6-luna": (0.10, 0.50),
 }
 
+# Always left out of every check, before [tool.claimcheck] ignore: build artefacts, never the agent's work.
+DEFAULT_IGNORE = ["__pycache__/*", "*/__pycache__/*", "*.pyc"]
+
 
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a typo in [tool.claimcheck] should fail loudly
@@ -30,7 +33,7 @@ def load_config(repo: Path) -> Config:
     pyproject = repo / "pyproject.toml"
     if not pyproject.is_file():
         return Config()
-    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8-sig"))  # utf-8-sig: PowerShell 5.1 writes a BOM
     return Config.model_validate(data.get("tool", {}).get("claimcheck", {}))
 
 

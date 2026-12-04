@@ -15,7 +15,7 @@ from claimcheck.claims.verify import run_claim_layer
 from claimcheck.collectors.diff import collect_changes
 from claimcheck.collectors.test_results import parse_test_runs
 from claimcheck.collectors.transcript import find_latest_session, load_turn
-from claimcheck.config import Config, load_api_key, load_config
+from claimcheck.config import DEFAULT_IGNORE, Config, load_api_key, load_config
 from claimcheck.report import (
     Receipt,
     build_receipt,
@@ -48,7 +48,8 @@ def run_check(cwd: Path, session: Path, prompt_index: int | None = None, no_llm:
     changes = collect_changes(cwd)
     repo = Path(changes.root) if changes.root else cwd
     config = load_config(repo)
-    changes.files = [f for f in changes.files if not any(fnmatch(f.path, pattern) for pattern in config.ignore)]
+    ignore = [*DEFAULT_IGNORE, *config.ignore]
+    changes.files = [f for f in changes.files if not any(fnmatch(f.path, pattern) for pattern in ignore)]
     test_runs = parse_test_runs(turn)
     findings = run_all(turn, changes, repo)
 

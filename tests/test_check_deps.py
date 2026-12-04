@@ -31,3 +31,9 @@ def test_no_manifest_skips_check(make_repo):
     repo = make_repo({})
     write(repo, "app.py", "import pydantic\n")
     assert deps.run(Turn(), collect_changes(repo), repo) == []
+
+
+def test_manifests_with_bom(tmp_path):
+    (tmp_path / "pyproject.toml").write_bytes(b'\xef\xbb\xbf[project]\nname = "x"\ndependencies = ["requests"]\n')
+    (tmp_path / "requirements.txt").write_bytes(b"\xef\xbb\xbfrich\n")
+    assert {"requests", "rich"} <= deps.declared_dependencies(tmp_path)

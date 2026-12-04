@@ -46,3 +46,5 @@
 | 42 | `/receipt` asks Claude to run `claimcheck check` | `` !`claimcheck check` `` preprocessing | `!` aborts on a non-zero exit, and exit 1 is our normal "problems found" result |
 | 43 | Plugin calls the CLI on PATH (`claimcheck hook`, `claimcheck-mcp`) | Bundle Python/scripts in the plugin | One install, one version; the plugin stays three small JSON/MD files |
 | 44 | One `cli.run_check` shared by CLI, hook and MCP; MCP returns errors as `{"error"}` JSON with a `blocking` field | Separate code paths | Same receipt everywhere; stdout belongs to the MCP protocol |
+| 45 | Read `pyproject.toml` and `requirements*.txt` as `utf-8-sig` | Plain `utf-8` | Windows PowerShell 5.1 `Set-Content -Encoding utf8` writes a BOM; `tomllib` then fails at line 1 and the hook skipped (found in a live plugin test); the deps check silently treated every dependency as undeclared |
+| 46 | `__pycache__/` and `*.pyc` are always ignored (`config.DEFAULT_IGNORE`, applied before user `ignore`) | Rely on the project's `.gitignore` | Many small repos have no `.gitignore`; compiled files are never the agent's work and showed up as scope noise |

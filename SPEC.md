@@ -234,7 +234,7 @@ strict = false
 max_llm_cost_per_run = 0.01   # USD; skip LLM layer if estimate exceeds
 ignore = ["docs/**", "*.md"]
 ```
-Unknown keys or invalid values are an error (exit 2), so typos don't pass silently. `ignore` globs (fnmatch) drop matching changed files before any check runs.
+Unknown keys or invalid values are an error (exit 2), so typos don't pass silently. `ignore` globs (fnmatch) drop matching changed files before any check runs. `__pycache__/` and `*.pyc` are always dropped. `pyproject.toml` is read as `utf-8-sig` (a BOM from Windows PowerShell 5.1 is fine).
 
 API key: `OPENAI_API_KEY` environment variable, else a `.env` file in the project root (read with python-dotenv from that exact path; not copied into the environment). Missing key → run with `--no-llm` behaviour and print one line saying so. The key is never logged; API error text is redacted before it reaches the receipt.
 

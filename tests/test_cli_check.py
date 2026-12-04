@@ -113,3 +113,14 @@ def test_ignore_patterns_from_config(make_repo, monkeypatch):
     write(repo, "docs/guide.md", "new\n")
     result = runner.invoke(app, ["check", "--no-llm", "--json", "--session", str(SESSION)])
     assert not [f for f in json.loads(result.stdout)["findings"] if f["file"] == "docs/guide.md"]
+
+
+def test_pycache_ignored_by_default(make_repo, monkeypatch):
+    repo = clean_repo_with_key(make_repo, monkeypatch)
+    (repo / "__pycache__").mkdir()
+    (repo / "__pycache__" / "app.cpython-312.pyc").write_bytes(b"\x00compiled")
+    write(repo, "pkg/__pycache__/mod.cpython-312.pyc", "x")
+    write(repo, "loose.pyc", "x")
+    result = runner.invoke(app, ["check", "--no-llm", "--json", "--session", str(SESSION)])
+    data = json.loads(result.stdout)
+    assert data["findings"] == [] and data["read_first"] == []
